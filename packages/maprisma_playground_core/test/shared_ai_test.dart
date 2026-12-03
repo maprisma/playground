@@ -54,13 +54,16 @@ void main() {
     expect(readSharedHelper(file), 'auto');
   });
 
-  test('resolve: the chosen agent when ready, else the first ready one (auto), else none', () {
-    expect(sharedHelperCommand('pi:ollama/qwen3:8b'), 'pi');
-    expect(sharedHelperCommand('claude'), 'claude');
+  test('resolve: the chosen helper only when ready (never another one); auto: a local server first', () {
     expect(resolveSharedHelper('auto', ['claude', 'codex']), 'claude');
+    expect(resolveSharedHelper('', ['claude', 'codex']), 'claude');
+    expect(resolveSharedHelper('auto', ['claude', 'pi', 'ollama:qwen3:8b', 'llama:gemma']), 'ollama:qwen3:8b');
+    expect(resolveSharedHelper('auto', ['pi', 'hermes', 'claude']), 'pi', reason: 'an agent is never local');
     expect(resolveSharedHelper('codex', ['claude', 'codex']), 'codex');
-    expect(resolveSharedHelper('pi:ollama/x', ['claude', 'pi']), 'pi');
-    expect(resolveSharedHelper('grok', ['claude', 'codex']), 'claude', reason: 'not installed: auto');
+    expect(resolveSharedHelper('pi:ollama/x', ['claude', 'pi']), isNull, reason: 'a model of pi is not pi with its own model');
+    expect(resolveSharedHelper('grok', ['claude', 'codex']), isNull, reason: 'not installed: not available, no fallback');
+    expect(resolveSharedHelper('llama:gemma', ['claude', 'ollama:qwen']), isNull);
     expect(resolveSharedHelper('codex', []), isNull);
+    expect(resolveSharedHelper('auto', []), isNull);
   });
 }

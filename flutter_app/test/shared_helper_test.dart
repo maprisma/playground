@@ -44,7 +44,7 @@ void main() {
     playground.readHelperChoice();
     expect((playground.helperChoice, heard), ('codex', 1));
     expect(playground.preferred(['claude', 'codex']), 'codex');
-    expect(playground.preferred(['claude']), 'claude', reason: 'not offered here: the first one');
+    expect(playground.preferred(['claude']), isNull, reason: 'not offered here: none, never another one');
     choose('bad id!');
     playground.readHelperChoice();
     expect(playground.helperChoice, 'auto');
@@ -70,5 +70,23 @@ void main() {
     choose('claude');
     playground.readHelperChoice();
     expect(session.opponent?.command, 'codex', reason: 'picked on the tab: it stays');
+  });
+
+  test('chess: a chosen helper that cannot play here is never replaced by another opponent', () {
+    choose('pi:ollama/qwen');
+    playground.readHelperChoice();
+    final settings = Settings(Places(config: '${home.path}/config/maprisma-playground', data: '${home.path}/d', cache: '${home.path}/c'));
+    final session = ChessSession(
+      core: (m, p, [e]) => CoreCall(Future.value(<String, dynamic>{}), () {}),
+      settings: settings,
+      agentsOf: () => playground.agents,
+      playground: playground,
+    );
+    addTearDown(session.dispose);
+    expect(session.opponent, isNull);
+    expect(session.status, 'Choose an opponent first.');
+    choose('auto');
+    playground.readHelperChoice();
+    expect(session.opponent?.command, 'claude', reason: 'Automatic: the first one');
   });
 }

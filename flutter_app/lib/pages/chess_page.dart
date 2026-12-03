@@ -1,5 +1,5 @@
 import 'package:maprisma_playground_core/maprisma_playground_core.dart'
-    show sharedHelperAuto, sharedHelperCommand, tr, trf;
+    show sharedHelperAuto, tr, trf;
 
 import 'dart:async';
 import 'dart:convert';
@@ -231,7 +231,7 @@ class _ChessPageState extends State<ChessPage> {
         path: path,
         url: url,
         seeing: seeing,
-        shared: choice == sharedHelperAuto ? null : sharedHelperCommand(choice),
+        shared: choice == sharedHelperAuto ? null : choice,
         everyone: everyone,
         opponent: s.opponent,
         before: earlier,
@@ -1434,8 +1434,10 @@ final class ChessSession extends ChangeNotifier {
   void syncAgents() {
     final all = playable;
     // The helper chosen for every Maprisma app (Maprisma Settings → AI) is the opponent until one
-    // is chosen here; it changes only before a game has begun.
-    final start = agentNamed(playground?.preferred(all.map((a) => a.command))) ?? all.firstOrNull;
+    // is chosen here; it changes only before a game has begun. A chosen helper that can't play here
+    // is never replaced by another agent: the tab waits for a pick (Automatic: the first one).
+    final preferred = playground == null ? all.firstOrNull?.command : playground!.preferred(all.map((a) => a.command));
+    final start = agentNamed(preferred);
     final settled =
         opponentPicked || game.moves.isNotEmpty || game.mode != ChessMode.game || rival != null || _ask != null;
     final here = opponent != null && all.any((a) => a.command == opponent!.command);
@@ -1672,6 +1674,7 @@ final class ChessSession extends ChangeNotifier {
   String get status {
     if (notice != null) return notice!;
     if (opponent == null && game.mode == ChessMode.game) {
+      if (playable.isNotEmpty) return tr("Choose an opponent first.");
       return agentsLoaded
           ? tr(
               "No agent that plays chess is set up: Claude Code, Codex, Hermes or Pi, signed in or connected to a local LLM.",

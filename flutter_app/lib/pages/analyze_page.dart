@@ -111,7 +111,8 @@ class _AnalyzePageState extends State<AnalyzePage> {
   void _changed() {
     final ready = widget.playground.ready;
     // The helper chosen for every Maprisma app first (Maprisma Settings → AI), until one is
-    // chosen here; else the first one set up.
+    // chosen here; Automatic: the first one set up. A chosen helper that isn't set up is never
+    // replaced by another agent: nothing is picked until the user picks one.
     final start = widget.playground.preferred(ready.map((a) => a.command));
     final keep = _agent != null && (_picked || _running) && ready.any((a) => a.command == _agent);
     if (!keep && start != null && start != _agent) {
@@ -288,7 +289,11 @@ class _AnalyzePageState extends State<AnalyzePage> {
               value: agent,
               items: ready,
               label: (a) => a.name,
-              empty: widget.playground.loaded ? tr("No agent is set up") : tr("Looking…"),
+              empty: !widget.playground.loaded
+                  ? tr("Looking…")
+                  : none
+                  ? tr("No agent is set up")
+                  : tr("Choose an agent"),
               tooltip: tr("The agent to analyze"),
               onChanged: _running
                   ? null
@@ -304,7 +309,11 @@ class _AnalyzePageState extends State<AnalyzePage> {
               value: choices == null || choices.isEmpty ? null : _choice,
               items: [for (var i = 0; i < (choices?.length ?? 0); i++) i],
               label: (i) => '${choices![i]['label']}',
-              empty: none ? tr("No agent is set up here yet") : tr("Looking…"),
+              empty: none
+                  ? tr("No agent is set up here yet")
+                  : agent == null
+                  ? tr("Choose an agent")
+                  : tr("Looking…"),
               tooltip: tr("The model it is asked with (its own, or another one it lists)"),
               onChanged: _running
                   ? null
