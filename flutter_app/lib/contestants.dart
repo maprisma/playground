@@ -66,8 +66,17 @@ final class Playground extends ChangeNotifier {
   }
 
   /// The agent a one-agent test starts with: the shared choice when it is among [commands] (in
-  /// the catalog's order), else the first of them; null when there is none.
+  /// the catalog's order); Automatic: the first local model server, else the first of them. Null
+  /// when a chosen helper is not among them (never another one) or there is none.
   String? preferred(Iterable<String> commands) => resolveSharedHelper(helperChoice, commands.toList());
+
+  /// The name of the shared choice when one is chosen (not Automatic) but is not among
+  /// [commands]: the page says so instead of picking another one. Null otherwise.
+  String? missingHelper(Iterable<String> commands) {
+    final id = helperChoice;
+    if (id == sharedHelperAuto || commands.contains(id)) return null;
+    return agents.where((a) => a.command == id).firstOrNull?.name ?? id;
+  }
   List<Agent> agents = const [];
   List<Contestant> locals = const [];
   List<String> notes = const [];
@@ -305,3 +314,10 @@ Future<void> askAll(
     await Future.wait(runs.map(one));
   }
 }
+
+/// What a page says when the helper chosen for every Maprisma app (Maprisma Settings › AI) is
+/// not available on it: nothing else is picked in its place.
+String missingHelperText(String name) => trf(
+  "{0}, the AI helper chosen for every Maprisma app, is not available here. Choose an agent.",
+  [name],
+);

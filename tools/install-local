@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build and install Maprisma Playground for this user (no sudo):
+# Build and install Maprisma Playground for this user (no root needed):
 #
 #   tools/install-local [--no-build]
 #

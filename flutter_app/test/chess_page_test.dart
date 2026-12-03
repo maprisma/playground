@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maprisma_playground/app.dart';
+import 'package:maprisma_playground/backend.dart';
 import 'package:maprisma_playground/chess_board.dart';
 import 'package:maprisma_playground/contestants.dart';
 import 'package:maprisma_playground/pages/chess_page.dart';
@@ -368,6 +369,43 @@ void main() {
     expect(start['reader'], 'claude');
     expect(start['way'], 'frames');
     expect(start['gap'], 4);
+    await tester.pump();
+    await finish(tester);
+  });
+
+  testWidgets('a shared helper that cannot read the video is not swapped for another reader', (tester) async {
+    final shared = File('${home.path}/maprisma-ai/settings.json')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('{"helper": "codex"}');
+    final codex = Agent({
+      'command': 'codex',
+      'name': 'Codex',
+      'installed': true,
+      'set_up': true,
+      'can_ask': true,
+      'plays_chess': true,
+      'takes_images': true,
+    });
+    final playground = Playground(Backend.idle(), sharedAiFile: shared.path)..agents = [claude, codex];
+    playground.readHelperChoice();
+    session.dispose();
+    session = ChessSession(core: core.start, settings: settings, agentsOf: () => playground.agents, playground: playground);
+    final video = File('${home.path}/game.mp4')..writeAsStringSync('x');
+    core.readers = {
+      'readers': ['claude'],
+      'text_readers': ['claude'],
+    };
+    await pump(tester);
+    clipboard(tester, video.path);
+    ChessPage.paste();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Read the moves from this video?'), findsOneWidget);
+    expect(find.textContaining('Codex, the AI helper chosen for every Maprisma app, cannot read this video here'), findsOneWidget);
+    await tester.tap(find.text('Read the moves'));
+    await tester.pump();
+    expect(core.calls.where((c) => c.$1 == 'import.start'), isEmpty, reason: 'nothing chosen: no reader starts');
+    await tester.tap(find.text('Cancel'));
     await tester.pump();
     await finish(tester);
   });

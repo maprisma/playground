@@ -78,10 +78,14 @@ bool piEntryFixed(Map<String, dynamic> entry, bool thinkingSwitch) {
 }
 
 class VisionResult {
-  VisionResult(this.state, this.message, {this.seconds = 0, this.download});
+  VisionResult(this.state, this.message, {this.seconds = 0, this.download, this.lookup = false});
   final String state, message;
   final double seconds;
   final Map<String, dynamic>? download;
+
+  /// A llama.cpp model without its vision file: the user may look one up on Hugging Face
+  /// ([FrameCheck.lookup]); nothing is looked up by itself.
+  final bool lookup;
 }
 
 class FrameCheck {
@@ -99,19 +103,22 @@ class FrameCheck {
     final old = File(path);
     if (!ownRegularFile(path)) throw StateError(tr("Cannot change a shared file owned by another account."));
     final mode = old.statSync().mode & 0x1ff;
-    final backupDir = Directory('$home/.local/state/ai-playground/backups/${DateTime.now().millisecondsSinceEpoch}');
-    backupDir.createSync(recursive: true);
-    Process.runSync('/bin/chmod', ['700', backupDir.path]);
-    final backupPath = p.join(backupDir.path, p.basename(path));
+    // Read once, bounded and never through a link; the backup folder is 0700 from creation.
+    final before = readRegularBytes(path, maxBytes: 4 * 1024 * 1024, requireOwner: true);
+    if (before == null) throw StateError(tr("Cannot change a shared file owned by another account."));
+    final backupDir = '$home/.local/state/ai-playground/backups/${DateTime.now().microsecondsSinceEpoch}';
+    makePrivateFolder(p.dirname(backupDir));
+    makePrivateFolder(backupDir);
+    final backupPath = p.join(backupDir, p.basename(path));
     final copy = StagingFile(backupPath, exclusive: true, mode: mode);
     try {
-      copy.add(old.readAsBytesSync());
+      copy.add(before);
       copy.publish(backupPath);
     } finally {
       copy.close();
     }
-    final tmp = p.join(p.dirname(path), '.${p.basename(path)}.ai-playground');
-    final output = StagingFile(tmp, resume: false, mode: mode);
+    final tmp = p.join(p.dirname(path), '.${p.basename(path)}.ai-playground-$pid-${DateTime.now().microsecondsSinceEpoch}');
+    final output = StagingFile(tmp, exclusive: true, mode: mode);
     try {
       output.add(utf8.encode(text));
       output.publish(path);
@@ -185,6 +192,8 @@ class FrameCheck {
         '=https',
         '--proto-redir',
         '=https',
+        '--max-redirs',
+        '5',
         '--max-time',
         '20',
         '--max-filesize',
@@ -366,18 +375,17 @@ class FrameCheck {
         if (files.isNotEmpty) projector = files.first.path;
       }
       if (projector == null) {
-        final repo = '${p.basename(p.dirname(p.dirname(path)))}/${p.basename(p.dirname(path))}';
-        final d = await hfMmproj(repo, p.dirname(path), section, token);
-        if (d == null) return no(tr("it has no vision file (mmproj), and none was found for it"));
+        // Never looked up by itself: the folder names are this computer's, not Hugging Face's.
         return VisionResult(
-          'download',
-          trf("{0} needs its vision file to see pictures: {1} ({2:.1f} GB) from {3}.", [
+          'no',
+          trf("{0} cannot read the frames with {1}: {2}.", [
+            name,
             model,
-            d['path'],
-            ((d['size'] as int) / gib).toStringAsFixed(1),
-            d['repo'],
+            tr(
+              "it has no vision file (mmproj) next to its model file; put it there, or look it up on Hugging Face (Analyze page)",
+            ),
           ]),
-          download: d,
+          lookup: true,
         );
       }
       final why = await addMmproj(section, projector, token);
@@ -420,6 +428,35 @@ class FrameCheck {
     } finally {
       await hold.release();
     }
+  }
+
+  /// Look up the vision file of a llama.cpp [model] in the Hugging Face repository [repo] the
+  /// user typed (only on their click; nothing derived from local paths is sent). Returns an offer
+  /// for [setup] and what it is.
+  Future<Map<String, Object?>> lookup(String runtime, String model, String repo, CancelToken token) async {
+    repo = repo.trim();
+    if (runtime != 'llamacpp') throw ArgumentError(tr("Only a llama.cpp model gets its vision file here."));
+    if (!repoPattern.hasMatch(repo)) {
+      throw ArgumentError(tr("Type the Hugging Face repository as publisher/name."));
+    }
+    final section = iniSections(
+      readConfig(ini),
+    ).keys.where((s) => s == model.toLowerCase().replaceFirst(RegExp(r'\.gguf$'), '')).firstOrNull;
+    final path = modelFile(model);
+    if (section == null || path == null) {
+      throw StateError(tr("its file or its section in llama.cpp's models.ini was not found"));
+    }
+    final d = await hfMmproj(repo, p.dirname(path), section, token);
+    if (d == null) throw StateError(trf("No vision file (mmproj) was found in {0}.", [repo]));
+    return {
+      'download': d,
+      'message': trf("{0} needs its vision file to see pictures: {1} ({2:.1f} GB) from {3}.", [
+        model,
+        d['path'],
+        ((d['size'] as int) / gib).toStringAsFixed(1),
+        d['repo'],
+      ]),
+    };
   }
 
   Future<void> setup(

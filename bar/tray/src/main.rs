@@ -25,12 +25,33 @@ fn icon_for(busy: bool) -> &'static str {
 }
 /// The app keeps `$XDG_RUNTIME_DIR/maprisma-playground/busy` (its pid) while work runs.
 fn busy_marker() -> Option<PathBuf> {
-    let dir = std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty())?;
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").filter(|d| std::path::Path::new(d).is_absolute())?;
     Some(PathBuf::from(dir).join("maprisma-playground/busy"))
+}
+/// The marker's text: a small regular file only (never a link or a FIFO), at most 64 bytes.
+fn read_marker(path: &std::path::Path) -> Option<String> {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc_flags())
+        .open(path)
+        .ok()?;
+    let meta = file.metadata().ok()?;
+    if !meta.is_file() || meta.len() > 64 {
+        return None;
+    }
+    let mut text = String::new();
+    file.take(64).read_to_string(&mut text).ok()?;
+    Some(text)
+}
+/// O_NOFOLLOW | O_NONBLOCK (Linux values; the tray runs on Linux only).
+const fn libc_flags() -> i32 {
+    0o400000 | 0o4000
 }
 /// The marker counts only while the app that wrote it is still alive (a crash leaves it behind).
 fn busy_from(marker: Option<&std::path::Path>, proc: &std::path::Path) -> bool {
-    let Some(text) = marker.and_then(|m| std::fs::read_to_string(m).ok()) else {
+    let Some(text) = marker.and_then(read_marker) else {
         return false;
     };
     text.trim().parse::<u32>().is_ok_and(|pid| proc.join(pid.to_string()).exists())
@@ -405,6 +426,12 @@ mod tests {
         assert!(!busy_from(Some(&marker), &proc), "marker of a dead app: idle");
         std::fs::write(&marker, "junk").unwrap();
         assert!(!busy_from(Some(&marker), &proc));
+        std::fs::write(&marker, format!("4242{}", " ".repeat(80))).unwrap();
+        assert!(!busy_from(Some(&marker), &proc), "oversized marker: idle");
+        let link = dir.join("link");
+        std::fs::write(&marker, "4242\n").unwrap();
+        std::os::unix::fs::symlink(&marker, &link).unwrap();
+        assert!(!busy_from(Some(&link), &proc), "a link is not read");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

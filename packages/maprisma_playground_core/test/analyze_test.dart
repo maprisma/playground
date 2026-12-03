@@ -245,4 +245,28 @@ void main() {
   test('unknown projector request cannot write to arbitrary destination', () async {
     await expectLater(frames.setup('pi', {'target': '${e.home}/.bashrc'}, CancelToken(), (_) {}), throwsArgumentError);
   });
+  test('a llama.cpp model without its vision file asks Hugging Face only on lookup, with the typed name', () async {
+    e.file('.config/llama.cpp/models.ini', '[gemma]\nmodel = x\n');
+    e.file('.config/llama.cpp/server.env', 'LLAMA_MODELS_DIR=${e.home}/models\n');
+    e.file('models/private-folder/secret-name/gemma.gguf', 'GGUF');
+    e.script(
+      'curl',
+      "import sys,json,os\nopen(os.environ['HOME']+'/curl-argv','a').write(json.dumps(sys.argv[1:])+'\\n')\nprint(json.dumps([{'path':'mmproj-BF16.gguf','lfs':{'size':1000,'oid':'${'a' * 64}'}}]))",
+    );
+    final seen = await frames.check('pi', 'llamacpp', 'gemma', '', CancelToken());
+    expect(seen.state, 'no');
+    expect(seen.lookup, isTrue);
+    expect(seen.download, isNull);
+    expect(File('${e.home}/curl-argv').existsSync(), isFalse); // nothing asked by itself
+    await expectLater(frames.lookup('llamacpp', 'gemma', 'not a repo', CancelToken()), throwsArgumentError);
+    final found = await frames.lookup('llamacpp', 'gemma', ' publisher/model-GGUF ', CancelToken());
+    final offer = found['download'] as Map;
+    expect(offer['repo'], 'publisher/model-GGUF');
+    expect(File(offer['target'] as String).parent.path, '${e.home}/models/private-folder/secret-name');
+    final argv = File('${e.home}/curl-argv').readAsStringSync();
+    expect(argv, contains('https://huggingface.co/api/models/publisher/model-GGUF/tree/main'));
+    expect(argv, isNot(contains('secret-name')));
+    expect(argv, isNot(contains('private-folder')));
+    expect(argv, contains('--max-redirs'));
+  });
 }

@@ -162,6 +162,14 @@ void main() {
       }))['error']['code'],
       'bad_params',
     );
+    expect(
+      (await call('vision.lookup', {
+        'command': 'pi',
+        'choice': {'arg': ''},
+        'repo': 'publisher/model',
+      }))['error']['code'],
+      'bad_params',
+    );
   });
   test('cancel frame interrupts analyze and disposal removes session folders', () async {
     e.script('claude', "import sys,time\nsys.stdin.read();time.sleep(30)");

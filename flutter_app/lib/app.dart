@@ -153,7 +153,9 @@ class _PlaygroundAppState extends State<PlaygroundApp> with WidgetsBindingObserv
     _lookTimer = Timer.periodic(const Duration(seconds: 5), (_) => _readLook(force: true));
     _windowStyle = WindowStyleWatcher();
     _focus = AppWindow.instance.focus.stream.listen((on) {
-      if (on) _readLook();
+      if (!on) return;
+      _readLook();
+      widget.playground.readHelperChoice(); // Maprisma Settings › AI may have changed meanwhile
     });
     // closing (the window is hidden already): a resize not saved yet is saved now
     _closing = AppWindow.instance.closing.stream.listen((_) {

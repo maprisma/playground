@@ -94,5 +94,13 @@ void main() {
     marker.update(false);
     expect(file.existsSync(), isFalse);
     BusyMarker(null).update(true); // no runtime dir: nothing happens
+    expect(busyMarkerPath({'XDG_RUNTIME_DIR': 'relative'}), isNull);
+    expect(File('${dir.path}/maprisma-playground').statSync().mode & 0x1ff, 0x1c0);
+    // a folder others may write to is refused, not written into
+    final open = Directory('${dir.path}/open')..createSync();
+    Process.runSync('chmod', ['777', open.path]);
+    final shared = BusyMarker('${open.path}/busy')..update(true);
+    expect(File('${open.path}/busy').existsSync(), isFalse);
+    shared.update(false);
   });
 }

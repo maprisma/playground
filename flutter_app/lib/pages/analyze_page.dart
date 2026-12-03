@@ -72,10 +72,14 @@ final class Finding {
       detail = '${j['detail'] ?? j['text'] ?? ''}',
       download = (j['download'] ?? j['offer']) is Map
           ? ((j['download'] ?? j['offer']) as Map).cast<String, dynamic>()
-          : null;
-  Finding.waiting() : state = 'waiting', summary = tr('waiting…'), detail = '', download = null;
+          : null,
+      lookup = j['lookup'] == true;
+  Finding.waiting() : state = 'waiting', summary = tr('waiting…'), detail = '', download = null, lookup = false;
   final String state, summary, detail;
   final Map<String, dynamic>? download;
+
+  /// A local model without its vision file: the user may look one up on Hugging Face.
+  final bool lookup;
 }
 
 /// AnalyzeTab: what an agent and one of its models can do, a card per capability with a mark. A
@@ -115,9 +119,17 @@ class _AnalyzePageState extends State<AnalyzePage> {
     // replaced by another agent: nothing is picked until the user picks one.
     final start = widget.playground.preferred(ready.map((a) => a.command));
     final keep = _agent != null && (_picked || _running) && ready.any((a) => a.command == _agent);
-    if (!keep && start != null && start != _agent) {
+    if (!keep && start != _agent) {
+      // Also when the choice became one that isn't set up (start == null): the agent picked
+      // for the earlier choice is dropped, never kept or run.
       _agent = start;
-      _loadChoices();
+      _picked = false;
+      if (start == null) {
+        _clear();
+        _choices = null;
+      } else {
+        _loadChoices();
+      }
     }
     if (mounted) setState(() {});
   }
@@ -167,6 +179,7 @@ class _AnalyzePageState extends State<AnalyzePage> {
   Future<void> _start() async {
     final choices = _choices;
     if (_agent == null || choices == null || choices.isEmpty) return;
+    if (!widget.playground.ready.any((a) => a.command == _agent)) return; // gone since
     _clear();
     final run = _run;
     setState(() {
@@ -210,6 +223,67 @@ class _AnalyzePageState extends State<AnalyzePage> {
       if (run == _run && mounted) {
         setState(() => _fetchText = e.cancelled ? null : trf("The vision file could not be set up: {0}", [e.message]));
       }
+    }
+  }
+
+  /// The pictures card's local model has no vision file: only on this click, and only with the
+  /// repository typed here (nothing from this computer's folder names), Hugging Face is asked.
+  Future<void> _lookup() async {
+    final run = _run;
+    final field = TextEditingController();
+    final repo = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          tr("Look up the vision file on Hugging Face"),
+          style: Theme.of(context).textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w700),
+        ),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Hint(
+                tr(
+                  "The model's repository on Hugging Face, as publisher/name (for example unsloth/gemma-3-4b-it-GGUF). Only this name is sent to huggingface.co.",
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: field,
+                autofocus: true,
+                maxLength: 193,
+                onSubmitted: (v) => Navigator.pop(context, v),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          SmallButton(tr("Cancel"), onPressed: () => Navigator.pop(context)),
+          ActionButton(tr("Look up"), onPressed: () => Navigator.pop(context, field.text)),
+        ],
+      ),
+    );
+    field.dispose();
+    if (repo == null || repo.trim().isEmpty || run != _run || !mounted || _choices == null) return;
+    try {
+      final r = await widget.playground.backend.call('vision.lookup', {
+        'command': _agent,
+        'choice': _choices![_choice],
+        'repo': repo.trim(),
+      });
+      if (run != _run || !mounted) return;
+      setState(
+        () => _findings['pictures'] = Finding({
+          'state': 'no',
+          'summary': tr("not yet"),
+          'detail': r['message'],
+          'download': r['download'],
+        }),
+      );
+    } on CoreFailure catch (e) {
+      if (run == _run && mounted && !e.cancelled) widget.host.toast(e.message);
     }
   }
 
@@ -260,6 +334,9 @@ class _AnalyzePageState extends State<AnalyzePage> {
                     ? null
                     : () => _download(f.download!),
               ),
+            ] else if (f.lookup && !_running) ...[
+              const SizedBox(height: 8),
+              SmallButton(tr("Look up on Hugging Face…"), onPressed: _lookup),
             ],
           ],
         ),
@@ -273,6 +350,7 @@ class _AnalyzePageState extends State<AnalyzePage> {
     final agent = ready.where((a) => a.command == _agent).firstOrNull;
     final choices = _choices;
     final none = ready.isEmpty;
+    final missing = agent == null ? widget.playground.missingHelper(ready.map((a) => a.command)) : null;
     final body = PageScroll(
       children: [
         Hint(
@@ -325,7 +403,8 @@ class _AnalyzePageState extends State<AnalyzePage> {
           ],
         ),
         vgap,
-        ActionButton(tr("Analyze"), onPressed: none || choices == null || _running ? null : _start),
+        if (missing != null) ...[Hint(missingHelperText(missing)), vgap],
+        ActionButton(tr("Analyze"), onPressed: none || agent == null || choices == null || _running ? null : _start),
         vgap,
         if (_findings.isNotEmpty)
           for (final (k, t, m) in analyzeCards) _card(k, t, m),

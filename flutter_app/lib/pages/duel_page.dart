@@ -62,10 +62,12 @@ class _DuelPageState extends State<DuelPage> {
     super.dispose();
   }
 
-  /// What was chosen stays chosen; else the first and the second one.
+  /// What was chosen stays chosen, and one that has gone is not replaced by another (the user
+  /// picks again); nothing chosen yet: the first and the second one.
   Contestant? _pick(List<Contestant> all, String? id, int fallback) {
     if (all.isEmpty) return null;
-    return all.firstWhere((c) => c.id == id, orElse: () => all[min(fallback, all.length - 1)]);
+    if (id != null) return all.where((c) => c.id == id).firstOrNull;
+    return all[min(fallback, all.length - 1)];
   }
 
   bool get _answered => _pair != null && [0, 1].every((s) => _answers[s] != null || _errors[s] != null);
@@ -215,7 +217,7 @@ class _DuelPageState extends State<DuelPage> {
               value: a,
               items: all,
               label: (c) => c.name,
-              empty: tr("No agent is set up"),
+              empty: all.isEmpty ? tr("No agent is set up") : tr("Choose an agent"),
               onChanged: (c) => setState(() => _a = c.id),
             ),
             Text(tr('against'), style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: look.fg)),
@@ -223,14 +225,14 @@ class _DuelPageState extends State<DuelPage> {
               value: b,
               items: all,
               label: (c) => c.name,
-              empty: tr("No agent is set up"),
+              empty: all.isEmpty ? tr("No agent is set up") : tr("Choose an agent"),
               onChanged: (c) => setState(() => _b = c.id),
             ),
             CheckLabel(label: tr("Blind"), value: _blind, onChanged: (v) => setState(() => _blind = v)),
           ],
         ),
         vgap,
-        ActionButton(tr("Ask"), onPressed: all.isEmpty ? null : _ask, tooltip: tr("Both get the same question")),
+        ActionButton(tr("Ask"), onPressed: a == null || b == null ? null : _ask, tooltip: tr("Both get the same question")),
         if (_pair != null) ...[
           vgap,
           IntrinsicHeight(

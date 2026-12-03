@@ -49,7 +49,8 @@ An **answer** is
 | method | params | result |
 |---|---|---|
 | `analyze.choices` | `{command}` | `{choices: [{label, arg, local?, images?, thinking?, levels?, context?}]}` |
-| `analyze.run` | `{command, choice}` | `{}`. Events `finding`: `{key, state: yes/no/slow/unknown/waiting/skipped, summary, detail, download?}`, one per card (`text`, `pictures`, `video`, `thinking`, `chess`, `context`, `making`). Download offers are `{repo, path, size, sha256, target, section}`. |
+| `analyze.run` | `{command, choice}` | `{}`. Events `finding`: `{key, state: yes/no/slow/unknown/waiting/skipped, summary, detail, download?, lookup?}`, one per card (`text`, `pictures`, `video`, `thinking`, `chess`, `context`, `making`). Download offers are `{repo, path, size, sha256, target, section}`. |
+| `vision.lookup` | `{command, choice, repo}` | `{download, message}`. Only on the user's click on a `lookup` finding: asks Hugging Face for the vision file in the repository the user typed (`publisher/name`); nothing derived from local paths is sent. |
 | `vision.setup` | `{command, choice, download}` | `{}`. Events `progress` `{fraction}` (the projector download, frame_check). |
 
 ### Vision

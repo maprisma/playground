@@ -100,7 +100,8 @@ String? executableOnPath(String command, Map<String, String> environment) {
     '/home/linuxbrew/.linuxbrew/bin',
   ];
   for (final dir in folders) {
-    final path = p.join(dir.isEmpty ? '.' : dir, command);
+    if (dir.isEmpty || !p.isAbsolute(dir)) continue; // never the working folder
+    final path = p.join(dir, command);
     try {
       final stat = fileIdentity(path, noFollow: false);
       if (stat != null &&

@@ -120,9 +120,23 @@ class Analyze {
       throw ArgumentError(tr("Invalid model name."));
     }
     final agent = adapter(command)!;
-    void finding(String key, String state, String summary, [String detail = '', Map<String, dynamic>? download]) {
+    void finding(
+      String key,
+      String state,
+      String summary, [
+      String detail = '',
+      Map<String, dynamic>? download,
+      bool lookup = false,
+    ]) {
       token.check();
-      report({'key': key, 'state': state, 'summary': summary, 'detail': detail, 'download': ?download});
+      report({
+        'key': key,
+        'state': state,
+        'summary': summary,
+        'detail': detail,
+        'download': ?download,
+        if (lookup) 'lookup': true,
+      });
     }
 
     final local = choice['local'];
@@ -255,7 +269,14 @@ class Analyze {
                 : tr("A video frame is larger than the test picture: it may take a little longer."),
           );
         } else {
-          finding('pictures', 'no', seen.state == 'download' ? tr("not yet") : tr('no'), seen.message, seen.download);
+          finding(
+            'pictures',
+            'no',
+            seen.state == 'download' || seen.lookup ? tr("not yet") : tr('no'),
+            seen.message,
+            seen.download,
+            seen.lookup,
+          );
           finding('video', 'no', tr("needs pictures"), seen.message);
         }
       }

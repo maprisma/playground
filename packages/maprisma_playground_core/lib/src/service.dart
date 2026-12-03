@@ -291,6 +291,11 @@ class CoreService {
       case 'analyze.run':
         await analysis.run(_string(p, 'command'), _object(p, 'choice'), token, (data) => _event(id, 'finding', data));
         return {};
+      case 'vision.lookup':
+        // Only on the user's click, with the repository they typed.
+        final local = _object(p, 'choice')['local'];
+        if (local is! Map) throw CoreError('bad_params', tr("Only a llama.cpp model gets its vision file here."));
+        return await frames.lookup(serverKey('${local['runtime']}'), '${local['model']}', _string(p, 'repo'), token);
       case 'vision.setup':
         _object(p, 'choice');
         await frames.setup(

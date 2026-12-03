@@ -402,7 +402,6 @@ class ChessImport {
         ? ('${local['runtime']}', '${local['model']}')
         : localAgentModel(command, runner.environment);
     final hold = used == null ? null : LocalHold(serverKey(used.$1), http, runner);
-    LocalHold? watcherHold;
     final folder = createPrivateTempDirectory(prefix: 'maprisma-video-');
     final pictures = Pictures(runner);
     var name = path.isEmpty ? url : p.basenameWithoutExtension(path), how = 'frames';
@@ -469,24 +468,15 @@ class ChessImport {
       if (reading.moves.isEmpty) {
         how = 'frames';
         var video = path;
+        // The chosen reader is never swapped for another one (that could send the frames to an
+        // agent the user didn't choose): the user imports again and picks one that sees.
         if (local is! Map && !takesImages(command)) {
-          final seeing = (await readers(token)).where((r) => r['local'] == null).firstOrNull;
-          if (seeing == null) {
-            throw StateError(
-              tr("No game in the description or the commentary, and no agent here sees pictures to watch the frames."),
-            );
-          }
-          command = seeing['command'];
-          final watcherModel = localAgentModel(command, runner.environment);
-          if (watcherModel != null) {
-            watcherHold = LocalHold(watcherModel.$1, http, runner);
-            await watcherHold.open(cancel: token);
-            if (watcherHold.error.isNotEmpty) {
-              throw StateError(trf("The local LLM did not start: {0}", [watcherHold.error]));
-            }
-            final verdict = await frames.check(command, watcherModel.$1, watcherModel.$2, '', token);
-            if (verdict.state != 'ready') throw StateError(verdict.message);
-          }
+          throw StateError(
+            trf(
+              "No game in the description or the commentary, and {0} cannot see pictures to watch the frames. Import the video again and choose an agent that sees pictures.",
+              [adapter(command)?.name ?? command],
+            ),
+          );
         }
         if (url.isNotEmpty) {
           progress(0, tr("Downloading the video…"));
@@ -516,7 +506,7 @@ class ChessImport {
               File(prepared).deleteSync();
             }
           }
-          final atOnce = used != null || watcherHold != null ? 1 : 3;
+          final atOnce = used != null ? 1 : 3;
           // Ask up to three cloud readers together, always follow answers in time order.
           for (var offset = 0; offset < picks.length; offset += atOnce) {
             token.check();
@@ -547,7 +537,6 @@ class ChessImport {
       if (reading.moves.isEmpty) rethrow;
       return saveReading();
     } finally {
-      await watcherHold?.release();
       await hold?.release();
       pictures.dispose();
       folder.deleteSync(recursive: true);

@@ -218,18 +218,10 @@ class Pictures {
 
   Future<String> _prepare(String path, CancelToken token) async {
     token.check();
-    final file = File(path);
-    if (file.statSync().type != FileSystemEntityType.file) throw StateError(tr("That picture cannot be read."));
-    final handle = await file.open();
-    late Uint8List bytes;
-    try {
-      final size = await handle.length();
-      if (size > maxPictureFile) throw StateError(tr("That picture cannot be read."));
-      bytes = await handle.read(size);
-      if (!acceptableHeader(bytes, size)) throw StateError(tr("That picture cannot be read."));
-    } finally {
-      await handle.close();
-    }
+    // Opened without blocking (a FIFO swapped in cannot hang the core) and checked on the
+    // opened file: a regular file of at most maxPictureFile bytes.
+    final bytes = readRegularBytes(path, maxBytes: maxPictureFile, follow: true);
+    if (bytes == null || !acceptableHeader(bytes, bytes.length)) throw StateError(tr("That picture cannot be read."));
     token.check();
     final img.Decoder decoder;
     if (bytes[0] == 0x89) {

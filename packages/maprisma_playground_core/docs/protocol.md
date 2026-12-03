@@ -20,6 +20,7 @@ Picture decoding/preparation failures always use `failed` with an English messag
 | `local.servers` | `{}` | `{servers: [{port: int, runtime: string, name: string, models: [string], error?: string}]}` |
 | `analyze.choices` | `{command: string}` | `{choices: [{label: string, arg: string, local?: {runtime: string, port?: int, model: string}, images?: bool|null, thinking?: bool|null, levels?: [string], context?: int}]}` |
 | `analyze.run` | `{command: string, choice: choice}` | `{}` |
+| `vision.lookup` | `{command: string, choice: choice, repo: string}` | `{download: download, message: string}` |
 | `vision.setup` | `{command: string, choice: choice, download: download}` | `{}` |
 | `pictures.prepare` | `{path: string}` | `{path: string}` |
 | `pictures.screenshot` | `{}` | `{path: string}` |
@@ -43,10 +44,12 @@ model needs no guard and returns empty needs and null memory figures. Servers
 owned by another account are listed with `error: "another account"` and empty
 models; they are never contacted. Other errors are preserved in `error`.
 
-A `finding` event is `{key, state, summary, detail, download?}`. Keys are `text`,
+A `finding` event is `{key, state, summary, detail, download?, lookup?}`. Keys are `text`,
 `pictures`, `video`, `thinking`, `chess`, `context`, `making`; states are `yes`,
 `no`, `slow`, `unknown`, `waiting`, `skipped`. Each completed card is sent immediately.
-A `download` is `{repo, path, size, sha256, target, section}`. Return the choice and
+`lookup: true` marks a llama.cpp model without its vision file: nothing is looked up by
+itself; `vision.lookup` asks Hugging Face only when the user clicks, with the repository
+the user typed (never local folder names). A `download` is `{repo, path, size, sha256, target, section}`. Return the choice and
 download unchanged to `vision.setup`; only an offer issued in this session may
 be installed. Its progress events are `{fraction}`. Cached vision checks are
 forgotten after setup. Shared llama.cpp/Pi configuration keeps the plugin's names

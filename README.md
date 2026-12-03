@@ -15,8 +15,9 @@ Try out the AI agents on your computer, one test per tab:
 It is the Flutter port of [AI Playground](https://github.com/uBruckhaus/omarchy-ai-playground), the
 Omarchy plugin, for **KDE Plasma** and **COSMIC**. It goes with
 [Maprisma](https://github.com/maprisma/maprisma), which shows and changes how the agents are set up;
-Maprisma Playground asks them. The one exception is Analyze, which may set up a local model for
-pictures (see "Shared settings Analyze may change" below).
+Maprisma Playground asks them. The exceptions are Analyze and a chess video read by a local
+model, which may set up that model for pictures (see "Shared settings Analyze and Chess may change"
+below).
 
 **It works with every installed coding agent Maprisma knows:** Claude Code, Codex, Hermes and Pi with
 their own settings (pictures, thinking time, chess), the others of Maprisma's helpers list (Gemini CLI,
@@ -27,8 +28,14 @@ nobody has tried yet is marked "(untested)". After a newer Maprisma list: copy i
 **The AI helper chosen for every Maprisma app** (Maprisma Settings → AI, stored in
 `~/.config/maprisma-ai/settings.json`) is where a test of one agent starts: Analyze, the chess
 opponent and the agent that reads a chess video. Choosing another one on a tab is for that tab
-only; Maprisma Playground never changes the shared choice. "Automatic", or a helper that is not set
-up here, means the first one that is.
+only; Maprisma Playground never changes the shared choice. "Automatic" means the first local model
+server that is ready (llama.cpp, Ollama, LM Studio), else the first agent that is (an agent such as
+Pi or Hermes counts as an agent even when it runs a local model: it could switch to an online one).
+A chosen helper that is not set up here, or cannot do what a tab needs (play chess, see the
+pictures of a video), is **never replaced by another one**: the tab says so and nothing is chosen
+until you pick one yourself. When the agent reading a chess video finds no game in its text and
+cannot see pictures, the import stops and asks you to choose one that sees, rather than handing the
+video to another agent.
 
 ![Maprisma Playground](preview.png)
 
@@ -154,26 +161,43 @@ The rules for each run:
 - What comes from the web (a video's captions, pictures) goes only to agents without any tools.
   Codex's read-only sandbox can still read files, so it never gets it.
 
-## Shared settings Analyze may change
+## Shared settings Analyze and Chess may change
 
-When a local model could see pictures but lacks its vision file (a projector), the Pictures card
-offers **Download the vision file**. After you click it, Analyze does the following:
-- It puts the file next to the model.
-- It adds the file to `~/.config/llama.cpp/models.ini`, or to Pi's model entry. The old file is
-  backed up first and the new one is written in one step.
-- It may restart the local LLM server it started for the test.
+When Analyze tests pictures with a local model, or a chess video is read with one, the model is
+first set up to see pictures where it can be. That happens by itself, without a click:
+- A llama.cpp model whose vision file (`mmproj*.gguf`) lies next to its model file gets it added
+  to `~/.config/llama.cpp/models.ini`; llama.cpp is then restarted with
+  `systemctl --user restart llama-server.service` if it runs and nothing else is using it.
+- A Pi model entry in `~/.pi/agent/models.json` gets pictures switched on (and its thinking switch
+  where the model has one).
+- Before either file is changed, the old one is backed up to
+  `~/.local/state/ai-playground/backups/<time>/` (the AI Playground plugin's place, shared with it),
+  and the new one is written in one step.
+
+A llama.cpp model without its vision file is never looked up by itself. The Pictures card then
+offers **Look up on Hugging Face…**: you type the model's repository (`publisher/name`), and only
+that name is sent to `huggingface.co`, never the names of your folders. If a vision file is found
+there, **Download the vision file** puts it next to the model (checked by size and SHA-256) and adds
+it to `models.ini` as above.
+
+A local LLM server that is not running is started for a test with `systemctl --user start` (its
+user service: `llama-server`, `ollama`, `vllm`, `jan` or `koboldcpp`) and stopped again with
+`systemctl --user stop` when the test is over and nothing else uses it.
 
 These settings belong to the local LLM and Pi, so removing Maprisma Playground leaves them in place.
-Nothing else outside `~/.config/maprisma-playground` and `~/.local/share/maprisma-playground` is
-changed.
+Nothing else outside `~/.config/maprisma-playground`, `~/.local/share/maprisma-playground` and the
+backups above is changed.
 
 ## Privacy
 
 The agents send the question to their own providers, as they always do; Maprisma Playground adds
 nothing. Local LLM servers are asked only when they run under your own account, at 127.0.0.1,
 without a proxy. Generate downloads only from GitHub (stable-diffusion.cpp's release, checked by its
-published digest) and Hugging Face (files pinned by size and SHA-256). Settings and saved games stay
-in `~/.config/maprisma-playground`.
+published digest) and Hugging Face (files pinned by size and SHA-256). Hugging Face's API is asked
+for a vision file only when you click **Look up on Hugging Face…** on the Analyze page, with the
+repository name you type; the file it offers is downloaded only when you click **Download the vision
+file**, checked against the size and SHA-256 that API reported. Settings and saved games stay in
+`~/.config/maprisma-playground`.
 
 **Screenshots** (F12) are saved only when you press it, in `~/Pictures/Maprisma Playground/` (the
 pictures folder of `user-dirs.dirs`), as new files readable only by you (folder 0700, files 0600,
@@ -183,14 +207,18 @@ cannot write to; a file is written completely or not at all. A note you type goe
 window draws itself into the picture: no screenshot program is started and nothing is sent
 anywhere.
 
-**Dictation**: the microphone beside a question field works like Omarchy's dictation key: it puts
+**Dictation**: when Maprisma's voice service (`maprisma-voice`) is installed and ready, the
+microphone beside a question field uses it on any desktop: it runs `maprisma-voice dictate` (an
+argument list, never a shell), the words go in at the cursor and what it hears so far shows greyed
+under the field; whether speech is recognised on this PC or by a cloud service is that service's
+setting. Without it, on Omarchy, the microphone works like Omarchy's dictation key: it puts
 the cursor at the end of the field and runs `omarchy-dictation toggle` (the backend set in Setup ›
 Defaults › Dictation, e.g. Superwhisper), which starts dictation or stops it when it runs; that
 program writes what you say at the cursor and shows its own recording indicator. Maprisma
 Playground keeps no recording state and records nothing itself; whether the words are recognised on
 this PC or by a cloud service is the backend's setting. No backend set up yet: a click on the
-microphone explains how (Setup › Defaults › Dictation) and can open that menu; away from Omarchy
-there is no microphone. The programs are started as argument lists, never through a shell, and the
+microphone explains how (Setup › Defaults › Dictation) and can open that menu. Away from Omarchy
+and without `maprisma-voice` there is no microphone. The programs are started as argument lists, never through a shell, and the
 backend's name is read bounded (64 KiB, 3 s).
 
 **Automaton**: the ⓘ windows' "All links" list opens fixed `https://en.wikipedia.org/wiki/…` addresses

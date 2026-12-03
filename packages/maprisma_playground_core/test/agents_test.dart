@@ -32,6 +32,18 @@ void main() {
     final path = e.script('claude', '');
     expect(executableOnPath('claude', e.env), path);
   });
+  test('empty and relative PATH entries never mean the working folder', () {
+    final folder = Directory('${e.home}/work')..createSync();
+    final program = File('${folder.path}/tool')..writeAsStringSync('#!/bin/sh\n');
+    Process.runSync('/bin/chmod', ['755', program.path]);
+    final before = Directory.current;
+    Directory.current = folder;
+    try {
+      expect(executableOnPath('tool', {...e.env, 'PATH': ':.:work'}), isNull);
+    } finally {
+      Directory.current = before;
+    }
+  });
   for (final command in ['claude', 'codex', 'hermes', 'pi']) {
     test('$command credentials are stat-only (invalid and unreadable content)', () {
       final a = adapter(command)!;

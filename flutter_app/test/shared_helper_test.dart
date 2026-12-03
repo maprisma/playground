@@ -1,9 +1,14 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:maprisma_playground/app.dart';
 import 'package:maprisma_playground/backend.dart';
 import 'package:maprisma_playground/contestants.dart';
+import 'package:maprisma_playground/pages/analyze_page.dart';
 import 'package:maprisma_playground/pages/chess_page.dart';
+import 'package:maprisma_playground/theme.dart';
+import 'package:maprisma_playground/widgets.dart';
 import 'package:maprisma_playground_core/maprisma_playground_core.dart';
 
 Agent _agent(String command) => Agent({
@@ -88,5 +93,55 @@ void main() {
     choose('auto');
     playground.readHelperChoice();
     expect(session.opponent?.command, 'claude', reason: 'Automatic: the first one');
+  });
+
+  test('chess: a shared choice that becomes unavailable before a game clears the opponent', () {
+    final settings = Settings(Places(config: '${home.path}/config/maprisma-playground', data: '${home.path}/d', cache: '${home.path}/c'));
+    final session = ChessSession(
+      core: (m, p, [e]) => CoreCall(Future.value(<String, dynamic>{}), () {}),
+      settings: settings,
+      agentsOf: () => playground.agents,
+      playground: playground,
+    );
+    addTearDown(session.dispose);
+    expect(session.opponent?.command, 'claude', reason: 'Automatic: the first one');
+    choose('grok');
+    playground.readHelperChoice();
+    expect(session.opponent, isNull, reason: 'the earlier automatic pick is not kept');
+    expect(playground.missingHelper(['claude', 'codex']), 'grok');
+    expect(playground.missingHelper(['grok']), isNull);
+    choose('codex');
+    playground.readHelperChoice();
+    expect(playground.missingHelper(['claude', 'codex']), isNull);
+    expect(session.opponent?.command, 'codex');
+  });
+
+  testWidgets('analyze: a shared choice that becomes unavailable drops the agent picked for the old one', (
+    tester,
+  ) async {
+    final settings = Settings(Places(config: '${home.path}/config/maprisma-playground', data: '${home.path}/d', cache: '${home.path}/c'));
+    playground.loaded = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(Brightness.dark, const {}, 8),
+        home: Scaffold(
+          body: AnalyzePage(
+            host: Host(settings: settings, toast: (_) {}, show: (_) {}),
+            playground: playground,
+            onBack: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('CLAUDE'), findsOneWidget);
+    choose('grok');
+    playground.readHelperChoice();
+    await tester.pump();
+    expect(find.text('CLAUDE'), findsNothing);
+    expect(find.textContaining('grok, the AI helper chosen for every Maprisma app, is not available here'), findsOneWidget);
+    final analyze = tester.widget<ActionButton>(find.widgetWithText(ActionButton, 'Analyze'));
+    expect(analyze.onPressed, isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 }

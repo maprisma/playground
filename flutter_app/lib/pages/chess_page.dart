@@ -232,6 +232,7 @@ class _ChessPageState extends State<ChessPage> {
         url: url,
         seeing: seeing,
         shared: choice == sharedHelperAuto ? null : choice,
+        sharedName: s.nameOf(choice),
         everyone: everyone,
         opponent: s.opponent,
         before: earlier,
@@ -333,7 +334,8 @@ class _ChessPageState extends State<ChessPage> {
 
   Widget _opponentRow(Look look) {
     final agents = s.playable;
-    return Row(
+    final missing = s.opponent == null ? s.playground?.missingHelper(agents.map((a) => a.command)) : null;
+    final row = Row(
       children: [
         Text(tr("Opponent"), style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: look.fg)),
         const SizedBox(width: 8),
@@ -341,7 +343,7 @@ class _ChessPageState extends State<ChessPage> {
           value: s.opponent?.command,
           items: [for (final a in agents) a.command],
           label: s.nameOf,
-          empty: tr("No agent is set up"),
+          empty: agents.isEmpty ? tr("No agent is set up") : tr("Choose an agent"),
           tooltip: tr("The agent you play against; with “Agent against agent” it plays Black"),
           onChanged: (c) => s.pickOpponent(agents.firstWhere((a) => a.command == c)),
         ),
@@ -353,6 +355,15 @@ class _ChessPageState extends State<ChessPage> {
             "A chess video (a file, or a YouTube link dropped here): an agent that sees reads the moves, and the game is saved to replay",
           ),
         ),
+      ],
+    );
+    if (missing == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        row,
+        const SizedBox(height: 4),
+        Hint(missingHelperText(missing)),
       ],
     );
   }
@@ -1010,6 +1021,7 @@ class _ImportDialog extends StatefulWidget {
     required this.opponent,
     required this.before,
     this.shared,
+    this.sharedName = '',
     this.seconds,
   });
   final String path, url;
@@ -1017,8 +1029,9 @@ class _ImportDialog extends StatefulWidget {
   final Agent? opponent;
   final SavedGame? before;
 
-  /// The agent of the helper chosen for every Maprisma app (null: automatic).
+  /// The agent of the helper chosen for every Maprisma app (null: automatic), and its name.
   final String? shared;
+  final String sharedName;
 
   /// The video's length (a file), when the core could tell.
   final double? seconds;
@@ -1033,10 +1046,14 @@ class _ImportDialogState extends State<_ImportDialog> {
   bool get _watching => widget.url.isEmpty || _way == 1;
   List<Agent> get _readers => _watching ? widget.seeing : widget.everyone;
 
+  /// A chosen shared helper that can't read this video is never replaced by another agent (that
+  /// could send the video to one the user didn't choose): nothing is picked until the user picks.
+  bool get _sharedMissing => widget.shared != null && !_readers.any((a) => a.command == widget.shared);
+
   String? get _chosen {
     final commands = [for (final a in _readers) a.command];
     if (_reader != null && commands.contains(_reader)) return _reader;
-    if (widget.shared != null && commands.contains(widget.shared)) return widget.shared;
+    if (widget.shared != null) return commands.contains(widget.shared) ? widget.shared : null;
     if (widget.opponent != null && commands.contains(widget.opponent!.command)) return widget.opponent!.command;
     return commands.firstOrNull;
   }
@@ -1099,7 +1116,7 @@ class _ImportDialogState extends State<_ImportDialog> {
                 value: chosen,
                 items: [for (final a in readers) a.command],
                 label: (c) => readers.firstWhere((a) => a.command == c).name,
-                empty: tr("No agent sees pictures"),
+                empty: readers.isEmpty ? tr("No agent sees pictures") : tr("Choose an agent"),
                 onChanged: (c) => setState(() => _reader = c),
               ),
             ),
@@ -1121,7 +1138,17 @@ class _ImportDialogState extends State<_ImportDialog> {
               ),
             ),
             line(AnswerText(note)),
-            if (blind)
+            if (_sharedMissing && chosen == null)
+              line(
+                Text(
+                  trf(
+                    "{0}, the AI helper chosen for every Maprisma app, cannot read this video here. Choose the agent that reads it.",
+                    [widget.sharedName.isEmpty ? widget.shared! : widget.sharedName],
+                  ),
+                  style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: look.fg),
+                ),
+              ),
+            if (blind && !(_sharedMissing && chosen == null))
               line(
                 Text(
                   trf("{0}, your opponent, cannot see pictures: the agent chosen here reads the video.", [
@@ -1441,7 +1468,9 @@ final class ChessSession extends ChangeNotifier {
     final settled =
         opponentPicked || game.moves.isNotEmpty || game.mode != ChessMode.game || rival != null || _ask != null;
     final here = opponent != null && all.any((a) => a.command == opponent!.command);
-    if (here && (settled || start == null || start.command == opponent!.command)) {
+    // Before a game has begun, an opponent that came from the shared choice follows it: a choice
+    // that can't play here (start == null) clears it instead of keeping the earlier one.
+    if (here && (settled || start?.command == opponent!.command)) {
       opponent = all.firstWhere((a) => a.command == opponent!.command);
       _changed();
       return;

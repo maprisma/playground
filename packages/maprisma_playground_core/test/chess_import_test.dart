@@ -237,4 +237,19 @@ void main() {
     expect(e.runner.liveCount, 0);
     expect(store.load(), isEmpty);
   });
+  test('a text-only reader that finds no game is never swapped for an agent that sees', () async {
+    e.script(
+      'yt-dlp',
+      "import sys,json,os\nif '--skip-download' in sys.argv:print(json.dumps({'title':'No game','description':'talk'}))\nelse:open(os.environ['HOME']+'/downloading','w').write('1')",
+    );
+    e.script('hermes', "print('NONE')");
+    e.script('claude', "import os\nopen(os.environ['HOME']+'/claude-asked','w').write('1')\nprint('{}')");
+    await expectLater(
+      importer.start({'url': 'https://youtu.be/abcdefg', 'reader': 'hermes', 'way': 'text'}, c.CancelToken(), (_, _) {}),
+      throwsA(isA<StateError>().having((x) => x.message, 'message', contains('Hermes cannot see pictures'))),
+    );
+    expect(File('${e.home}/claude-asked').existsSync(), isFalse);
+    expect(File('${e.home}/downloading').existsSync(), isFalse);
+    expect(store.load(), isEmpty);
+  });
 }
