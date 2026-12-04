@@ -29,8 +29,11 @@ nobody has tried yet is marked "(untested)". After a newer Maprisma list: copy i
 `~/.config/maprisma-ai/settings.json`) is where a test of one agent starts: Analyze, the chess
 opponent and the agent that reads a chess video. Choosing another one on a tab is for that tab
 only; Maprisma Playground never changes the shared choice. "Automatic" means the first local model
-server that is ready (llama.cpp, Ollama, LM Studio), else the first agent that is (an agent such as
-Pi or Hermes counts as an agent even when it runs a local model: it could switch to an online one).
+server that is ready (llama.cpp, LM Studio), else an Ollama model, else the first agent that is (an
+agent such as Pi or Hermes counts as an agent even when it runs a local model: it could switch to an
+online one). Ollama is not counted as local: it can forward a question to a cloud model, so Maprisma
+Playground does not promise that it stays on this PC. The choice is read and resolved with
+maprisma-kit's `readSharedHelper` / `resolveSharedHelper`.
 A chosen helper that is not set up here, or cannot do what a tab needs (play chess, see the
 pictures of a video), is **never replaced by another one**: the tab says so and nothing is chosen
 until you pick one yourself. When the agent reading a chess video finds no game in its text and
@@ -120,7 +123,9 @@ page with a Back button, lit while it is open.
 - **Local LLMs:** one question to a model of a local LLM server running on this computer
   (llama.cpp, Ollama, LM Studio, vLLM, Jan, KoboldCpp), with its time and tokens per second,
   optionally compared with a second model. When two local models might not fit in the graphics
-  card's memory together, you are asked first.
+  card's memory together, you are asked first. Ollama can forward a question to a cloud model
+  (a `-cloud` model), so Maprisma Playground does not promise that a question to Ollama stays on
+  this PC.
 
 Keys:
 - Ctrl+1 … Ctrl+7 switch tabs.
@@ -181,8 +186,9 @@ there, **Download the vision file** puts it next to the model (checked by size a
 it to `models.ini` as above.
 
 A local LLM server that is not running is started for a test with `systemctl --user start` (its
-user service: `llama-server`, `ollama`, `vllm`, `jan` or `koboldcpp`) and stopped again with
-`systemctl --user stop` when the test is over and nothing else uses it.
+user service: `llama-server`, `vllm`, `jan` or `koboldcpp`) and stopped again with
+`systemctl --user stop` when the test is over and nothing else uses it. Ollama is never started for
+a question: when it is not running, the test says "Ollama is not running".
 
 These settings belong to the local LLM and Pi, so removing Maprisma Playground leaves them in place.
 Nothing else outside `~/.config/maprisma-playground`, `~/.local/share/maprisma-playground` and the
@@ -192,7 +198,8 @@ backups above is changed.
 
 The agents send the question to their own providers, as they always do; Maprisma Playground adds
 nothing. Local LLM servers are asked only when they run under your own account, at 127.0.0.1,
-without a proxy. Generate downloads only from GitHub (stable-diffusion.cpp's release, checked by its
+without a proxy. Ollama can forward a question to a cloud model, so Maprisma Playground does not
+promise that a question to Ollama stays on this PC. Generate downloads only from GitHub (stable-diffusion.cpp's release, checked by its
 published digest) and Hugging Face (files pinned by size and SHA-256). Hugging Face's API is asked
 for a vision file only when you click **Look up on Hugging Face…** on the Analyze page, with the
 repository name you type; the file it offers is downloaded only when you click **Download the vision

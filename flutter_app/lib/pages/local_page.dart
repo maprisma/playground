@@ -103,9 +103,8 @@ class _LocalPageState extends State<LocalPage> {
       children: [
         TabIntro(
           tr("Local LLMs"),
-          tr(
-            "The local LLM servers running on this computer (llama.cpp, Ollama, LM Studio, vLLM, Jan, KoboldCpp): one question to a model, with its time and tokens per second. Only servers that run under your own account are asked.",
-          ),
+          '${tr("The local LLM servers running on this computer (llama.cpp, Ollama, LM Studio, vLLM, Jan, KoboldCpp): one question to a model, with its time and tokens per second. Only servers that run under your own account are asked.")} '
+          '${tr("Ollama can forward a question to a cloud model, so Maprisma Playground does not promise that it stays on this PC.")}',
         ),
         vgap,
         // The question first, as on the other tabs; the models below it.

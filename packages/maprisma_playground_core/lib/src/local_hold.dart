@@ -19,13 +19,11 @@ Map<String, List<String>> iniSections(String text) {
 }
 
 bool hasMmproj(String body) => RegExp(r'^\s*mmproj\s*=\s*\S', multiLine: true).hasMatch(body);
-const localServices = {
-  'llamacpp': 'llama-server',
-  'ollama': 'ollama',
-  'vllm': 'vllm',
-  'jan': 'jan',
-  'koboldcpp': 'koboldcpp',
-};
+
+/// The user services a test may start when its local LLM server is not running. Never Ollama: no
+/// Maprisma app starts it for a question (it is not counted as local either, since it can forward
+/// a question to a cloud model); [LocalHold.open] says "Ollama is not running" instead.
+const localServices = {'llamacpp': 'llama-server', 'vllm': 'vllm', 'jan': 'jan', 'koboldcpp': 'koboldcpp'};
 String readyPath(String runtime) =>
     const {'llamacpp': '/health', 'ollama': '/api/version', 'koboldcpp': '/api/v1/model'}[runtime] ?? '/v1/models';
 Future<bool?> seesPictures(
@@ -135,6 +133,10 @@ class LocalHold {
       } on Object {
         // A foreign listener must never trigger start or receive a request.
         if (listeners(port).isNotEmpty) rethrow;
+        if (runtime == 'ollama') {
+          error = tr("Ollama is not running");
+          return;
+        }
         if (!_hasService) {
           error = tr("it is not running and cannot be started from here");
           return;

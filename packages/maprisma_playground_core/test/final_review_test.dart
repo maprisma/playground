@@ -203,7 +203,7 @@ void main() {
     }
     final ids = pids.readAsStringSync().split(' ');
     final hold = c.LocalHold(
-      'ollama',
+      'llamacpp',
       http,
       e.runner,
       serviceExists: () => true,
@@ -306,7 +306,7 @@ void main() {
       clientFactory: () => FakeClient(),
     );
     final realHold = c.LocalHold(
-      'ollama',
+      'llamacpp',
       realHttp,
       e.runner,
       serviceExists: () => true,

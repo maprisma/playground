@@ -148,6 +148,8 @@
  "Not a rule: write it as B3/S23 (born with / survive with neighbours).": "Regra inválida: escreva B3/S23 (vizinhos para nascer / sobreviver).",
  "Nothing ever dies: cells are only born, with 3 live neighbours. Patterns grow into ladders and frozen trees that never shrink.": "Nada morre: as células só nascem, com 3 vizinhas vivas. Os padrões crescem em escadas e árvores imóveis que nunca encolhem.",
  "Old structures in cyan and violet that are hit by young spaceships and break apart.": "Estruturas antigas em ciano e violeta que são atingidas por naves espaciais jovens e se desfazem.",
+ "Ollama can forward a question to a cloud model, so Maprisma Playground does not promise that it stays on this PC.": "O Ollama pode encaminhar uma pergunta para um modelo na nuvem, por isso o Maprisma Playground não promete que ela fique neste PC.",
+ "Ollama is not running": "O Ollama não está em execução",
  "On: what leaves at one edge comes back at the other. Off: outside the grid is dead.": "Ativo: o que sai por uma margem volta pela outra. Inativo: fora da grelha tudo está morto.",
  "One colour": "Uma só cor",
  "One generation (→)": "Uma geração (→)",

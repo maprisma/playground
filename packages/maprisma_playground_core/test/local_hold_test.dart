@@ -77,7 +77,7 @@ void main() {
       clientFactory: () => FakeClient(),
     );
     final hold = LocalHold(
-      'ollama',
+      'llamacpp',
       http,
       e.runner,
       serviceExists: () => true,
@@ -123,6 +123,22 @@ void main() {
     final hold = LocalHold('llamacpp', http, e.runner, listeners: (_) => [], serviceExists: () => false);
     await hold.open();
     expect(hold.error, contains('cannot be started'));
+  });
+  test('Ollama that is not running is never started for a question', () async {
+    final http = LocalHttp(guard: (_) => throw StateError('not running'));
+    var called = false;
+    final hold = LocalHold(
+      'ollama',
+      http,
+      e.runner,
+      listeners: (_) => [],
+      serviceExists: () => true,
+      controlService: (_) async => called = true,
+    );
+    await hold.open();
+    expect(hold.error, 'Ollama is not running');
+    expect(called, isFalse);
+    expect(localServices.containsKey('ollama'), isFalse);
   });
   test('readiness deadline and precancel release hold', () async {
     final http = LocalHttp(guard: (_) {}, clientFactory: () => FakeClient()..status = 503);
