@@ -308,12 +308,17 @@ class PictureGen {
     }
   }
 
-  List<String> build(String prompt, String out, {String size = 'square', int seed = -1}) {
+  static String cleanPrompt(String prompt) {
+    var cleaned = prompt.replaceAll('\x00', '').trim().split(RegExp(r'\s+')).join(' ');
+    if (cleaned.length > 2000) cleaned = cleaned.substring(0, 2000);
+    if (cleaned.isEmpty) throw ArgumentError(tr("empty prompt"));
+    return cleaned;
+  }
+
+  List<String> build(String promptFile, String out, {String size = 'square', int seed = -1}) {
     final exe = binary;
     if (exe == null) throw StateError(tr("stable-diffusion.cpp is not set up"));
-    prompt = prompt.trim().split(RegExp(r'\s+')).join(' ');
-    if (prompt.length > 2000) prompt = prompt.substring(0, 2000);
-    if (prompt.isEmpty) throw ArgumentError(tr("empty prompt"));
+    if (promptFile.trim().isEmpty) throw ArgumentError(tr("empty prompt"));
     final (width, height) = generationSizes[size] ?? generationSizes['square']!;
     return [
       exe,
@@ -338,8 +343,8 @@ class PictureGen {
       'off,diffusion=on',
       '-o',
       out,
-      '-p',
-      prompt,
+      '--prompt-file',
+      promptFile,
     ];
   }
 
@@ -350,12 +355,21 @@ class PictureGen {
     CancelToken token,
     Progress progress,
   ) async {
+    final cleaned = cleanPrompt(prompt);
     final out = p.join(folder.path, 'picture-${_next++}.png');
-    final argv = build(prompt, out, size: size, seed: seed);
+    final promptDir = createPrivateTempDirectory(prefix: 'maprisma-playground-prompt-');
+    final promptFile = p.join(promptDir.path, 'prompt.txt');
     progress(0, tr("loading the model"));
     final clock = Stopwatch()..start();
     var tail = '';
     try {
+      final priv = PrivateFolder.open(promptDir.path);
+      try {
+        priv.writeNew('prompt.txt', utf8.encode(cleaned));
+      } finally {
+        priv.close();
+      }
+      final argv = build(promptFile, out, size: size, seed: seed);
       final result = await runner.run(
         argv,
         cwd: folder.path,
@@ -386,6 +400,12 @@ class PictureGen {
       final f = File(out);
       if (f.existsSync()) f.deleteSync();
       rethrow;
+    } finally {
+      try {
+        promptDir.deleteSync(recursive: true);
+      } on FileSystemException {
+        // gone already
+      }
     }
   }
 

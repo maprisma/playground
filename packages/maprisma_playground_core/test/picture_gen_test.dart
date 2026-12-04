@@ -61,11 +61,12 @@ void main() {
       link.deleteSync();
     }
   });
-  test('generation argv, sizes, seed, steps and prompt last', () {
+  test('generation argv, sizes, seed, steps and prompt file last', () {
     final exe = program();
-    final argv = gen.build('  a red\nfox ', '/tmp/x.png', size: 'landscape', seed: 7);
+    final argv = gen.build('/tmp/prompt.txt', '/tmp/x.png', size: 'landscape', seed: 7);
     expect(argv.first, exe);
-    expect(argv.sublist(argv.length - 2), ['-p', 'a red fox']);
+    expect(argv.sublist(argv.length - 2), ['--prompt-file', '/tmp/prompt.txt']);
+    expect(argv, isNot(contains('-p')));
     for (final pair in {
       '-W': '1280',
       '-H': '768',
@@ -75,7 +76,9 @@ void main() {
     }.entries) {
       expect(argv[argv.indexOf(pair.key) + 1], pair.value);
     }
-    expect(gen.build('x' * 5000, '/tmp/x.png').last.length, 2000);
+    expect(PictureGen.cleanPrompt('  a red\nfox '), 'a red fox');
+    expect(PictureGen.cleanPrompt('x' * 5000).length, 2000);
+    expect(() => PictureGen.cleanPrompt('  '), throwsArgumentError);
     expect(() => gen.build('  ', '/tmp/x.png'), throwsArgumentError);
   });
   test('build needs program', () {
@@ -191,36 +194,70 @@ void main() {
     expect(File(path).existsSync(), false);
     expect(File('$path.part').lengthSync(), 0);
   });
-  test('generation streams progress, returns output, clear and dispose', () async {
-    program(
-      "import sys\nprint('| 1/8 -',flush=True)\nopen(sys.argv[sys.argv.index('-o')+1],'wb').write(b'png')\nprint('| 8/8 -',flush=True)",
-    );
+  test('generation streams progress, passes prompt via private 0600 file, cleans up', () async {
+    program(r'''
+import os, sys, json
+pf = sys.argv[sys.argv.index('--prompt-file') + 1]
+open(os.environ['HOME'] + '/gen.json', 'w').write(json.dumps({
+    'argv': sys.argv[1:],
+    'prompt_file': pf,
+    'prompt': open(pf).read(),
+    'file_mode': os.stat(pf).st_mode & 0o777,
+    'dir_mode': os.stat(os.path.dirname(pf)).st_mode & 0o777,
+}))
+print('| 1/8 -', flush=True)
+open(sys.argv[sys.argv.index('-o') + 1], 'wb').write(b'png')
+print('| 8/8 -', flush=True)
+''');
     final progress = <(double, String)>[];
-    final result = await gen.generate('fox', 'portrait', 7, CancelToken(), (f, t) => progress.add((f, t)));
+    final result = await gen.generate(
+      '  red\nfox SECRET-PG-IMAGE-42 ',
+      'portrait',
+      7,
+      CancelToken(),
+      (f, t) => progress.add((f, t)),
+    );
     expect(result['seed'], 7);
     expect(result['seconds'], isNonNegative);
     expect(gen.contains(result['path'] as String), true);
     expect(progress.first, (0.0, 'loading the model'));
     expect(progress.last, (1.0, '8/8'));
+    final seen = jsonDecode(File('${e.home}/gen.json').readAsStringSync()) as Map;
+    expect((seen['argv'] as List).join(' '), isNot(contains('SECRET-PG-IMAGE-42')));
+    expect(seen['argv'], isNot(contains('-p')));
+    expect(seen['prompt'], 'red fox SECRET-PG-IMAGE-42');
+    expect(seen['file_mode'], 0x180); // 0600
+    expect(seen['dir_mode'], 0x1c0); // 0700
+    final pf = seen['prompt_file'] as String;
+    expect(File(pf).existsSync(), isFalse, reason: 'prompt file removed after run');
+    expect(Directory(File(pf).parent.path).existsSync(), isFalse, reason: 'prompt dir removed after run');
     gen.clear();
     expect(File(result['path'] as String).existsSync(), false);
     final folder = gen.folder.path;
     gen.dispose();
     expect(Directory(folder).existsSync(), false);
   });
-  test('generation cancellation kills group and removes incomplete output', () async {
-    program(
-      "import sys,time\nopen(sys.argv[sys.argv.index('-o')+1],'wb').write(b'partial')\nprint('| 1/8 -',flush=True)\ntime.sleep(30)",
-    );
+  test('generation cancellation kills group and removes incomplete output and prompt file', () async {
+    program(r'''
+import os, sys, time
+pf = sys.argv[sys.argv.index('--prompt-file') + 1]
+open(os.environ['HOME'] + '/cancel.pf', 'w').write(pf)
+open(sys.argv[sys.argv.index('-o') + 1], 'wb').write(b'partial')
+print('| 1/8 -', flush=True)
+time.sleep(30)
+''');
     final token = CancelToken();
     await expectLater(
-      gen.generate('fox', 'square', 1, token, (f, t) {
+      gen.generate('fox SECRET-CANCEL', 'square', 1, token, (f, t) {
         if (f > 0) token.cancel();
       }),
       throwsA(isA<Cancelled>()),
     );
     expect(e.runner.liveCount, 0);
     expect(gen.folder.listSync(), isEmpty);
+    final pf = File('${e.home}/cancel.pf').readAsStringSync().trim();
+    expect(File(pf).existsSync(), isFalse);
+    expect(Directory(File(pf).parent.path).existsSync(), isFalse);
   });
   test('pinned model digests and paths', () {
     for (final file in modelFiles) {
