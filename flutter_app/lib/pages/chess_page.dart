@@ -359,7 +359,7 @@ class _ChessPageState extends State<ChessPage> {
     );
     // The moves go to the opponent (and in agent against agent to the one playing White): named
     // here, with the warning, before a game starts.
-    final rival = s.choice == 'agents' ? s.rivalPick : null;
+    final rival = s.choice == 'agents' && s.opponent != null ? (s.rivalPick ?? s.opponent) : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -461,8 +461,12 @@ class _ChessPageState extends State<ChessPage> {
           label: (k) => labelOf(choices, k),
           tooltip: tr("A new game, or a position set up by hand"),
           onChanged: (k) {
-            s.choice = k;
-            s.start(context);
+            if (k == 'agents') {
+              s.prepareAgents();
+            } else {
+              s.choice = k;
+              s.start(context);
+            }
           },
         ),
         if (agents) ...[
@@ -471,10 +475,7 @@ class _ChessPageState extends State<ChessPage> {
             items: [for (final a in rivals) a.command],
             label: s.nameOf,
             tooltip: tr("The agent that plays White against it"),
-            onChanged: (c) {
-              s.rivalPick = rivals.firstWhere((a) => a.command == c);
-              s.start(context);
-            },
+            onChanged: (c) => s.prepareAgents(white: rivals.firstWhere((a) => a.command == c)),
           ),
           Choice<String>(
             value: s.rivalStrength,
@@ -585,7 +586,7 @@ class _ChessPageState extends State<ChessPage> {
         pieceStyle: s.pieceStyle,
         coordinates: s.coordinates,
         palette: s.palette,
-        canMove: s.rival == null && !s.game.thinking,
+        canMove: s.choice != 'agents' && s.rival == null && !s.game.thinking,
         onMove: s.humanMove,
         onEdit: s.edit,
       ),
@@ -1472,7 +1473,12 @@ final class ChessSession extends ChangeNotifier {
     final preferred = playground == null ? all.firstOrNull?.command : playground!.preferred(all.map((a) => a.command));
     final start = agentNamed(preferred);
     final settled =
-        opponentPicked || game.moves.isNotEmpty || game.mode != ChessMode.game || rival != null || _ask != null;
+        opponentPicked ||
+        choice == 'agents' ||
+        game.moves.isNotEmpty ||
+        game.mode != ChessMode.game ||
+        rival != null ||
+        _ask != null;
     final here = opponent != null && all.any((a) => a.command == opponent!.command);
     // Before a game has begun, an opponent that came from the shared choice follows it: a choice
     // that can't play here (start == null) clears it instead of keeping the earlier one.
@@ -1522,7 +1528,24 @@ final class ChessSession extends ChangeNotifier {
 
   // --- starting -------------------------------------------------------------------------------
 
-  /// chess_start_choice: picking an entry starts it; Start begins the chosen one again. Agent
+  /// Switch to (or change White in) Agent against agent without sending yet: any active game is
+  /// stopped so the White picker and updated SendNote naming both agents are shown before Start.
+  void prepareAgents({Agent? white}) {
+    notice = null;
+    choice = 'agents';
+    if (white != null) rivalPick = white;
+    _stopAsking();
+    _leaveReplay();
+    rival = null;
+    game.agent = opponent?.command ?? '';
+    game.reset(player: 'w', rival: null);
+    savedId = '';
+    palette = null;
+    _changed();
+  }
+
+  /// chess_start_choice: picking an entry starts it (except Agent against agent, which waits for
+  /// Start so both agents are visible in SendNote first); Start begins the chosen one again. Agent
   /// against agent with two local models asks about GPU memory first.
   Future<void> start(BuildContext? context) async {
     notice = null;
@@ -1651,6 +1674,7 @@ final class ChessSession extends ChangeNotifier {
   // --- your move ------------------------------------------------------------------------------
 
   void humanMove(Move move) {
+    if (choice == 'agents' || rival != null) return;
     notice = null;
     if (!game.playMove(move)) return;
     _finished();
@@ -1718,6 +1742,9 @@ final class ChessSession extends ChangeNotifier {
     }
     if (game.mode == ChessMode.replay) {
       return trf("{0}: move {1} of {2}", [replayTitle, game.moves.length, game.replayLength]);
+    }
+    if (choice == 'agents' && rival == null && opponent != null && game.mode == ChessMode.game) {
+      return trf("{0} is to move.", [(rivalPick ?? opponent)!.name]);
     }
     return game.status(elapsed: thinkingFor);
   }

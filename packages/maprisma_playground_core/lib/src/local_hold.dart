@@ -113,8 +113,13 @@ class LocalHold {
   String get service => localServices[runtime] ?? '';
 
   /// [error] as a whole sentence that names the server: "Ollama is not running" as it is (Ollama
-  /// is never started), otherwise `<server> did not start: <error>`.
-  String get failure => runtime == 'ollama' ? error : trf("{0} did not start: {1}", [serverName(runtime), error]);
+  /// is never started), `<server>: <error>` for Ollama otherwise, and
+  /// `<server> did not start: <error>` for other runtimes.
+  String get failure => error == tr("Ollama is not running")
+      ? error
+      : runtime == 'ollama'
+      ? trf("{0}: {1}", [serverName(runtime), error])
+      : trf("{0} did not start: {1}", [serverName(runtime), error]);
   bool get _hasService =>
       serviceExists?.call() ??
       (service.isNotEmpty &&

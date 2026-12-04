@@ -315,6 +315,80 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('agent against agent waits for Start after switching mode or changing White', (tester) async {
+    final codex = Agent({
+      'command': 'codex',
+      'name': 'Codex',
+      'installed': true,
+      'set_up': true,
+      'can_ask': true,
+      'plays_chess': true,
+    });
+    final pi = Agent({
+      'command': 'pi',
+      'name': 'Pi',
+      'installed': true,
+      'set_up': true,
+      'can_ask': true,
+      'plays_chess': true,
+    });
+    session.dispose();
+    session = ChessSession(core: core.start, settings: settings, agentsOf: () => [claude, codex, pi]);
+    await pump(tester);
+    expect(find.textContaining('Sent to Claude Code. It may pass'), findsOneWidget);
+    expect(core.chessAsks, isEmpty);
+
+    // Switching mode to Agent against agent shows the White picker and updated SendNote without sending.
+    await tester.tap(find.text('New game with White'));
+    await settle(tester);
+    await tester.tap(find.text('Agent against agent').last);
+    await settle(tester);
+    expect(session.choice, 'agents');
+    expect(core.chessAsks, isEmpty);
+    expect(find.text('Codex'), findsOneWidget);
+    expect(find.textContaining('Sent to Codex, Claude Code. Each of them may pass'), findsOneWidget);
+
+    // Changing the White rival dropdown updates SendNote without sending.
+    await tester.tap(find.text('Codex'));
+    await settle(tester);
+    await tester.tap(find.text('Pi').last);
+    await settle(tester);
+    expect(session.rivalPick?.command, 'pi');
+    expect(core.chessAsks, isEmpty);
+    expect(find.textContaining('Sent to Pi, Claude Code. Each of them may pass'), findsOneWidget);
+
+    // Clicking Start sends the first move request to the shown White agent.
+    await tester.tap(find.text('Start'));
+    await tester.pump();
+    expect(core.chessAsks.length, 1);
+    expect(core.chessAsks.single['command'], 'pi');
+
+    // Changing White while a game is active stops it and waits for Start again.
+    await tester.tap(find.text('Pi'));
+    await settle(tester);
+    await tester.tap(find.text('Codex').last);
+    await settle(tester);
+    expect(core.cancelled, 1);
+    expect(core.chessAsks.length, 1);
+    expect(find.textContaining('Sent to Codex, Claude Code. Each of them may pass'), findsOneWidget);
+
+    // Clicking Start now sends to Codex.
+    await tester.tap(find.text('Start'));
+    await tester.pump();
+    expect(core.chessAsks.length, 2);
+    expect(core.chessAsks.last['command'], 'codex');
+
+    // Changing the Opponent dropdown stops the active game without starting a send.
+    await tester.tap(find.text('Claude Code'));
+    await settle(tester);
+    await tester.tap(find.text('Pi').last);
+    await settle(tester);
+    expect(core.cancelled, 2);
+    expect(core.chessAsks.length, 2);
+    expect(find.textContaining('Sent to Pi. It may pass'), findsOneWidget);
+    await finish(tester);
+  });
+
   testWidgets('agent against agent asks both in turn, with each side\'s strength', (tester) async {
     await pump(tester);
     session

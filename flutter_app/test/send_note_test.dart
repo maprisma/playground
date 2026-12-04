@@ -86,6 +86,29 @@ void main() {
     expect(find.text('The agent or model you choose $_warning'), findsOneWidget);
     final ask = tester.widget<ActionButton>(find.widgetWithText(ActionButton, 'Ask'));
     expect(ask.onPressed, isNull);
+    final field = tester.widget<PromptField>(find.byType(PromptField));
+    expect(field.onSubmit, isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Local LLMs: scanning disables Ask and PromptField submit even with stale models', (tester) async {
+    final llama = _model('llamacpp', 'llama.cpp', 8080, 'gemma');
+    playground
+      ..locals = [llama]
+      ..scanning = true;
+    await show(tester, (host) => LocalPage(host: host, playground: playground));
+    expect(find.text('The agent or model you choose $_warning'), findsOneWidget);
+    expect(tester.widget<ActionButton>(find.widgetWithText(ActionButton, 'Ask')).onPressed, isNull);
+    expect(tester.widget<PromptField>(find.byType(PromptField)).onSubmit, isNull);
+
+    playground.scanning = false;
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    playground.notifyListeners();
+    await tester.pump();
+    expect(find.text('Sent to llama.cpp at 127.0.0.1:8080 (gemma). It $_warning'), findsOneWidget);
+    expect(tester.widget<ActionButton>(find.widgetWithText(ActionButton, 'Ask')).onPressed, isNotNull);
+    expect(tester.widget<PromptField>(find.byType(PromptField)).onSubmit, isNotNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

@@ -65,6 +65,7 @@ class _LocalPageState extends State<LocalPage> {
   }
 
   Future<void> _ask() async {
+    if (widget.playground.scanning) return;
     final locals = widget.playground.locals;
     final prompt = _prompt.text.trim();
     if (locals.isEmpty || prompt.isEmpty) return;
@@ -115,7 +116,7 @@ class _LocalPageState extends State<LocalPage> {
         ),
         vgap,
         // The question first, as on the other tabs; the models below it.
-        PromptField(controller: _prompt, onSubmit: _ask),
+        PromptField(controller: _prompt, onSubmit: first == null || p.scanning ? null : _ask),
         vgap,
         Wrap(
           spacing: 8,

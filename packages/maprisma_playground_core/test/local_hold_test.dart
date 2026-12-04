@@ -137,14 +137,28 @@ void main() {
     );
     await hold.open();
     expect(hold.error, 'Ollama is not running');
+    expect(hold.failure, 'Ollama is not running');
     expect(called, isFalse);
     expect(localServices.containsKey('ollama'), isFalse);
+  });
+  test('Ollama failure names the server on timeout and shutdown', () async {
+    final http = LocalHttp(guard: (_) {}, clientFactory: () => FakeClient()..status = 503);
+    final timedOut = LocalHold('ollama', http, e.runner);
+    await timedOut.open(wait: Duration.zero);
+    expect(timedOut.error, 'it did not answer');
+    expect(timedOut.failure, 'Ollama: it did not answer');
+    final closing = LocalHold('ollama', http, e.runner);
+    await closing.release();
+    await closing.open();
+    expect(closing.error, 'the app is closing');
+    expect(closing.failure, 'Ollama: the app is closing');
   });
   test('readiness deadline and precancel release hold', () async {
     final http = LocalHttp(guard: (_) {}, clientFactory: () => FakeClient()..status = 503);
     final hold = LocalHold('llamacpp', http, e.runner);
     await hold.open(wait: Duration.zero);
     expect(hold.error, 'it did not answer');
+    expect(hold.failure, 'llama.cpp did not start: it did not answer');
     final token = CancelToken()..cancel();
     final cancelled = LocalHold('llamacpp', http, e.runner);
     await expectLater(cancelled.open(cancel: token), throwsA(isA<Cancelled>()));
