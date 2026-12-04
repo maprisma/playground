@@ -194,11 +194,11 @@ class Analyze {
         'making',
         'no',
         tr("not with one answer"),
-        tr("Use the Generate tab: it makes pictures on this computer, without an agent."),
+        tr("Use the Generate tab: it makes pictures with stable-diffusion.cpp, without an agent."),
       );
       if (hold != null && hold.error.isNotEmpty) {
         for (final key in ['text', 'pictures', 'video', 'chess']) {
-          finding(key, 'no', trf("The local LLM did not start: {0}", [hold.error]));
+          finding(key, 'no', hold.failure);
         }
         return;
       }

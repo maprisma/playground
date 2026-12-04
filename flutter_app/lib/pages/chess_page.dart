@@ -357,13 +357,18 @@ class _ChessPageState extends State<ChessPage> {
         ),
       ],
     );
-    if (missing == null) return row;
+    // The moves go to the opponent (and in agent against agent to the one playing White): named
+    // here, with the warning, before a game starts.
+    final rival = s.choice == 'agents' ? s.rivalPick : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         row,
         const SizedBox(height: 4),
-        Hint(missingHelperText(missing)),
+        SendNote([
+          for (final a in {?rival?.name, ?s.opponent?.name}) a,
+        ]),
+        if (missing != null) ...[const SizedBox(height: 4), Hint(missingHelperText(missing))],
       ],
     );
   }
@@ -1138,6 +1143,7 @@ class _ImportDialogState extends State<_ImportDialog> {
               ),
             ),
             line(AnswerText(note)),
+            line(SendNote([?readers.where((a) => a.command == chosen).firstOrNull?.name])),
             if (_sharedMissing && chosen == null)
               line(
                 Text(

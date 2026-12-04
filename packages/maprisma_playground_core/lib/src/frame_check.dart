@@ -395,7 +395,7 @@ class FrameCheck {
     final hold = holdFactory?.call(runtime) ?? LocalHold(runtime, http, runner);
     try {
       await hold.open(cancel: token);
-      if (hold.error.isNotEmpty) return no(trf("the local LLM did not start ({0})", [hold.error]));
+      if (hold.error.isNotEmpty) return no(hold.failure);
       if (['ollama', 'lmstudio'].contains(runtime) &&
           await seesPictures(http, runtime, model, environment: runner.environment, cancel: token) == false) {
         return no(

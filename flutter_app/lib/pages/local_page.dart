@@ -68,7 +68,8 @@ class _LocalPageState extends State<LocalPage> {
     final locals = widget.playground.locals;
     final prompt = _prompt.text.trim();
     if (locals.isEmpty || prompt.isEmpty) return;
-    final first = locals.firstWhere((c) => c.id == _first, orElse: () => locals.first);
+    final first = _firstOf(locals);
+    if (first == null) return;
     final picked = [first];
     final second = locals.where((c) => c.id == _second && c.id != first.id).firstOrNull;
     if (second != null) picked.add(second);
@@ -92,19 +93,25 @@ class _LocalPageState extends State<LocalPage> {
     if (run == _run) _clock?.cancel();
   }
 
+  /// The model chosen first: one that has gone is not replaced by another (the user picks
+  /// again); nothing chosen yet: the first one found.
+  Contestant? _firstOf(List<Contestant> locals) =>
+      _first == null ? locals.firstOrNull : locals.where((c) => c.id == _first).firstOrNull;
+
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
     final p = widget.playground;
     final locals = p.locals;
-    final first = locals.where((c) => c.id == _first).firstOrNull ?? locals.firstOrNull;
+    final first = _firstOf(locals);
     final second = locals.where((c) => c.id == _second).firstOrNull;
     return PageScroll(
       children: [
         TabIntro(
           tr("Local LLMs"),
-          '${tr("The local LLM servers running on this computer (llama.cpp, Ollama, LM Studio, vLLM, Jan, KoboldCpp): one question to a model, with its time and tokens per second. Only servers that run under your own account are asked.")} '
-          '${tr("Ollama can forward a question to a cloud model, so Maprisma Playground does not promise that it stays on this PC.")}',
+          tr(
+            "The LLM servers that answer at 127.0.0.1 (llama.cpp, LM Studio, Ollama, vLLM, Jan, KoboldCpp): one question to a model, with its time and tokens per second. Only servers that run under your own account are asked.",
+          ),
         ),
         vgap,
         // The question first, as on the other tabs; the models below it.
@@ -119,7 +126,9 @@ class _LocalPageState extends State<LocalPage> {
               value: p.scanning ? null : first,
               items: p.scanning ? const [] : locals,
               label: (c) => c.name,
-              empty: p.scanning ? tr("Looking…") : tr("No local LLM server is running"),
+              empty: p.scanning
+                  ? tr("Looking…")
+                  : (locals.isEmpty ? tr("No local LLM server is running") : tr("Choose a model")),
               onChanged: (c) => setState(() => _first = c.id),
             ),
             Text(tr("compared with"), style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: look.fg)),
@@ -139,7 +148,13 @@ class _LocalPageState extends State<LocalPage> {
           ],
         ),
         vgap,
-        ActionButton(tr("Ask"), onPressed: locals.isEmpty || p.scanning ? null : _ask),
+        SendNote([
+          if (!p.scanning) ...[
+            for (final c in {?first, ?second}) c.destination,
+          ],
+        ]),
+        vgap,
+        ActionButton(tr("Ask"), onPressed: first == null || p.scanning ? null : _ask),
         vgap,
         for (final r in _runs) RunCard(r, waiting: tr("asking… (a model that is not loaded yet loads first)")),
       ],

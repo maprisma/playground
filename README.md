@@ -9,7 +9,7 @@ Try out the AI agents on your computer, one test per tab:
 - **Speed and cost:** compare how fast the agents answer and what it costs.
 - **Head to head:** judge two answers blind.
 - **Vision:** test what they see in a picture.
-- **Generate:** make pictures from a text on your own graphics card.
+- **Generate:** make pictures from a text on your own graphics card with stable-diffusion.cpp.
 - **Local LLMs:** ask your local models and see their tokens per second.
 
 It is the Flutter port of [AI Playground](https://github.com/uBruckhaus/omarchy-ai-playground), the
@@ -28,12 +28,11 @@ nobody has tried yet is marked "(untested)". After a newer Maprisma list: copy i
 **The AI helper chosen for every Maprisma app** (Maprisma Settings → AI, stored in
 `~/.config/maprisma-ai/settings.json`) is where a test of one agent starts: Analyze, the chess
 opponent and the agent that reads a chess video. Choosing another one on a tab is for that tab
-only; Maprisma Playground never changes the shared choice. "Automatic" means the first local model
-server that is ready (llama.cpp, LM Studio), else an Ollama model, else the first agent that is (an
-agent such as Pi or Hermes counts as an agent even when it runs a local model: it could switch to an
-online one). Ollama is not counted as local: it can forward a question to a cloud model, so Maprisma
-Playground does not promise that it stays on this PC. The choice is read and resolved with
-maprisma-kit's `readSharedHelper` / `resolveSharedHelper`.
+only; Maprisma Playground never changes the shared choice. "Automatic" means the first llama.cpp or
+LM Studio model server that is ready, else an Ollama model, else the first agent that is (an agent
+such as Pi or Hermes counts as an agent even when it runs a local model). That is an order of
+preference, not a promise about where a question ends up (see Privacy). The choice is read and
+resolved with maprisma-kit's `readSharedHelper` / `resolveSharedHelper`.
 A chosen helper that is not set up here, or cannot do what a tab needs (play chess, see the
 pictures of a video), is **never replaced by another one**: the tab says so and nothing is chosen
 until you pick one yourself. When the agent reading a chess video finds no game in its text and
@@ -115,17 +114,15 @@ page with a Back button, lit while it is open.
 - **Vision:** a picture, a screenshot or four frames of a video, for the agents that can see and
   run without tools (Claude Code, Pi). Pictures are scaled down and saved again first, so no photo
   metadata goes out.
-- **Generate:** a picture from a text, made on this computer's graphics card with
+- **Generate:** a picture from a text, made on your graphics card with
   [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) and the
   [Z-Image-Turbo](https://huggingface.co/leejet/Z-Image-Turbo-GGUF) model. The first time, **Set
   up** downloads the program (about 40 MB) and the model with its text encoder (about 11 GB), each
   file checked against its SHA-256.
-- **Local LLMs:** one question to a model of a local LLM server running on this computer
-  (llama.cpp, Ollama, LM Studio, vLLM, Jan, KoboldCpp), with its time and tokens per second,
-  optionally compared with a second model. When two local models might not fit in the graphics
-  card's memory together, you are asked first. Ollama can forward a question to a cloud model
-  (a `-cloud` model), so Maprisma Playground does not promise that a question to Ollama stays on
-  this PC.
+- **Local LLMs:** one question to a model of an LLM server that answers at 127.0.0.1 (llama.cpp,
+  LM Studio, Ollama, vLLM, Jan, KoboldCpp), with its time and tokens per second, optionally
+  compared with a second model. When two local models might not fit in the graphics card's memory
+  together, you are asked first.
 
 Keys:
 - Ctrl+1 … Ctrl+7 switch tabs.
@@ -196,10 +193,18 @@ backups above is changed.
 
 ## Privacy
 
+**Every page names who gets the question before you send it**, right above its Ask (Speed and
+cost, Head to head, Vision, Local LLMs, Analyze, the chess opponent, the agent that reads a chess
+video): the agent, or the model server with its address and model, e.g. "llama.cpp at
+127.0.0.1:8080 (gemma)". The warning beside it is always shown: it may pass your question on to
+other services (for example a cloud model); Maprisma Playground cannot check this. That holds for a
+model server at 127.0.0.1 too (Ollama may run a cloud model, and any server there could be a proxy
+that forwards the question), so Maprisma Playground makes no promise about where a question ends
+up. The core's command line (`ask <agent> <question>`) prints the same note on stderr first.
+
 The agents send the question to their own providers, as they always do; Maprisma Playground adds
-nothing. Local LLM servers are asked only when they run under your own account, at 127.0.0.1,
-without a proxy. Ollama can forward a question to a cloud model, so Maprisma Playground does not
-promise that a question to Ollama stays on this PC. Generate downloads only from GitHub (stable-diffusion.cpp's release, checked by its
+nothing. LLM servers at 127.0.0.1 are asked only when they run under your own account, and without
+a proxy setting. Generate downloads only from GitHub (stable-diffusion.cpp's release, checked by its
 published digest) and Hugging Face (files pinned by size and SHA-256). Hugging Face's API is asked
 for a vision file only when you click **Look up on Hugging Face…** on the Analyze page, with the
 repository name you type; the file it offers is downloaded only when you click **Download the vision
@@ -211,19 +216,19 @@ pictures folder of `user-dirs.dirs`), as new files readable only by you (folder 
 never over an existing file or through a link), and only into a real folder of yours that others
 cannot write to; a file is written completely or not at all. A note you type goes next to it as a
 `.txt`. The
-window draws itself into the picture: no screenshot program is started and nothing is sent
-anywhere.
+window draws itself into the picture: no screenshot program is started, and the picture is only
+saved as that file.
 
 **Dictation**: when Maprisma's voice service (`maprisma-voice`) is installed and ready, the
 microphone beside a question field uses it on any desktop: it runs `maprisma-voice dictate` (an
 argument list, never a shell), the words go in at the cursor and what it hears so far shows greyed
-under the field; whether speech is recognised on this PC or by a cloud service is that service's
+under the field; where speech is recognised (it may be a cloud service) is that service's
 setting. Without it, on Omarchy, the microphone works like Omarchy's dictation key: it puts
 the cursor at the end of the field and runs `omarchy-dictation toggle` (the backend set in Setup ›
 Defaults › Dictation, e.g. Superwhisper), which starts dictation or stops it when it runs; that
 program writes what you say at the cursor and shows its own recording indicator. Maprisma
-Playground keeps no recording state and records nothing itself; whether the words are recognised on
-this PC or by a cloud service is the backend's setting. No backend set up yet: a click on the
+Playground keeps no recording state and records nothing itself; where the words are recognised (it
+may be a cloud service) is the backend's setting. No backend set up yet: a click on the
 microphone explains how (Setup › Defaults › Dictation) and can open that menu. Away from Omarchy
 and without `maprisma-voice` there is no microphone. The programs are started as argument lists, never through a shell, and the
 backend's name is read bounded (64 KiB, 3 s).

@@ -422,7 +422,7 @@ class ChessImport {
     try {
       await hold?.open(cancel: token);
       if (hold != null && hold.error.isNotEmpty) {
-        throw StateError(trf("The local LLM did not start: {0}", [hold.error]));
+        throw StateError(hold.failure);
       }
       if (way == 'text' && url.isNotEmpty) {
         progress(0, tr("Reading the video's description…"));

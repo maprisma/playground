@@ -199,9 +199,7 @@ class _GeneratePageState extends State<GeneratePage> {
       children: [
         TabIntro(
           tr("Generate"),
-          tr(
-            "A picture from a text, made on this computer's graphics card with stable-diffusion.cpp and the Z-Image-Turbo model: nothing leaves the computer.",
-          ),
+          tr("A picture from a text, made on your graphics card by stable-diffusion.cpp with the Z-Image-Turbo model."),
         ),
         vgap,
         if (_status != null && !_ready) ...[

@@ -28,15 +28,26 @@ final class Agent {
 
 /// What a test asks (the plugin's contestant): an agent, or a model of a local LLM server.
 final class Contestant {
-  Contestant.agent(Agent a) : id = a.command, name = a.name, agent = a, port = null, model = '', runtime = '';
-  Contestant.local({required int this.port, required this.runtime, required String server, required this.model})
+  Contestant.agent(Agent a)
+    : id = a.command,
+      name = a.name,
+      server = '',
+      agent = a,
+      port = null,
+      model = '',
+      runtime = '';
+  Contestant.local({required int this.port, required this.runtime, required this.server, required this.model})
     : id = 'local:$runtime:$port:$model',
       name = '$server · $model',
       agent = null;
-  final String id, name, model, runtime;
+  final String id, name, model, runtime, server;
   final Agent? agent;
   final int? port;
   bool get isAgent => agent != null;
+
+  /// Where a question to it goes, as the page names it before it is sent ([SendNote]): the
+  /// agent's name, or the model server with its address and the model.
+  String get destination => isAgent ? name : trf("{0} at 127.0.0.1:{1} ({2})", [server, port, model]);
 
   Map<String, dynamic> get target => isAgent
       ? {'kind': 'agent', 'command': agent!.command, 'model': '', 'level': 'normal'}
@@ -313,6 +324,36 @@ Future<void> askAll(
   } else {
     await Future.wait(runs.map(one));
   }
+}
+
+/// Who gets the question, named before it is sent, and the warning that every one of them may
+/// pass it on: always shown next to a page's Ask (never folded away or switched off). Maprisma
+/// Playground makes no promise about where a question ends up, not even for a model server at
+/// 127.0.0.1 (a local proxy could forward it).
+String sendNoteText(List<String> destinations) {
+  if (destinations.isEmpty) {
+    return tr(
+      "The agent or model you choose may pass your question on to other services (for example a cloud model); Maprisma Playground cannot check this.",
+    );
+  }
+  if (destinations.length == 1) {
+    return trf(
+      "Sent to {0}. It may pass your question on to other services (for example a cloud model); Maprisma Playground cannot check this.",
+      [destinations.single],
+    );
+  }
+  return trf(
+    "Sent to {0}. Each of them may pass your question on to other services (for example a cloud model); Maprisma Playground cannot check this.",
+    [destinations.join(', ')],
+  );
+}
+
+/// [sendNoteText] as a page shows it, right above its Ask.
+class SendNote extends StatelessWidget {
+  const SendNote(this.destinations, {super.key});
+  final List<String> destinations;
+  @override
+  Widget build(BuildContext context) => Hint(sendNoteText(destinations));
 }
 
 /// What a page says when the helper chosen for every Maprisma app (Maprisma Settings › AI) is

@@ -179,7 +179,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       "Chess: play against it, or let it play itself (Agent against agent), each side with its own strength, for example Master against Beginner.",
                     ),
                     tr(
-                      "Speed and cost, Head to head: the models of the local LLM servers running here (see Local LLMs) take part next to the agents, so your agent can meet a local model, or two local models each other. The same one twice in Head to head keeps no score.",
+                      "Speed and cost, Head to head: the models of the LLM servers at 127.0.0.1 (see Local LLMs) take part next to the agents, so your agent can meet such a model, or two of them each other. The same one twice in Head to head keeps no score.",
                     ),
                     tr(
                       "Vision: only agents that take pictures and run without tools (Claude Code, Pi). Local LLMs and the Automaton: no agent needed.",

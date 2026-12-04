@@ -50,7 +50,7 @@ List<(String, String, String)> get analyzeCards => <(String, String, String)>[
     'making',
     tr("Making pictures"),
     tr(
-      "Draws a new picture from a text. Agents asked for one answer here have no drawing tool; the Generate tab makes pictures on this computer's graphics card.",
+      "Draws a new picture from a text. Agents asked for one answer here have no drawing tool; the Generate tab makes pictures with stable-diffusion.cpp on your graphics card.",
     ),
   ),
 ];
@@ -404,6 +404,8 @@ class _AnalyzePageState extends State<AnalyzePage> {
         ),
         vgap,
         if (missing != null) ...[Hint(missingHelperText(missing)), vgap],
+        SendNote([?agent?.name]),
+        vgap,
         ActionButton(tr("Analyze"), onPressed: none || agent == null || choices == null || _running ? null : _start),
         vgap,
         if (_findings.isNotEmpty)

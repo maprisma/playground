@@ -111,6 +111,10 @@ class LocalHold {
   Future<void>? _pinging;
   static final Set<LocalHold> _holds = {};
   String get service => localServices[runtime] ?? '';
+
+  /// [error] as a whole sentence that names the server: "Ollama is not running" as it is (Ollama
+  /// is never started), otherwise `<server> did not start: <error>`.
+  String get failure => runtime == 'ollama' ? error : trf("{0} did not start: {1}", [serverName(runtime), error]);
   bool get _hasService =>
       serviceExists?.call() ??
       (service.isNotEmpty &&

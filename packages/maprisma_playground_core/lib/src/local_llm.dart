@@ -6,10 +6,12 @@ import 'netfetch.dart';
 import 'runner.dart';
 import 'loopback.dart';
 
+/// The LLM servers looked for at 127.0.0.1, in the family's order (llama.cpp, LM Studio, then
+/// Ollama, then the others): the first one found is the Local LLMs tab's first choice.
 const localServers = [
   ('llamacpp', 'llama.cpp', 8080),
-  ('ollama', 'Ollama', 11434),
   ('lmstudio', 'LM Studio', 1234),
+  ('ollama', 'Ollama', 11434),
   ('vllm', 'vLLM', 8000),
   ('jan', 'Jan', 1337),
   ('koboldcpp', 'KoboldCpp', 5001),
@@ -17,6 +19,14 @@ const localServers = [
 String serverKey(String runtime) {
   for (final s in localServers) {
     if (runtime == s.$1 || runtime == s.$2) return s.$1;
+  }
+  return runtime;
+}
+
+/// The server's name for the user ("llama.cpp", "Ollama", …), or [runtime] itself.
+String serverName(String runtime) {
+  for (final s in localServers) {
+    if (runtime == s.$1 || runtime == s.$2) return s.$2;
   }
   return runtime;
 }

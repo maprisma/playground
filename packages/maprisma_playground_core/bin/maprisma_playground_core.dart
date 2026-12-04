@@ -22,6 +22,13 @@ Future<void> main(List<String> args) async {
           throw const FormatException('ask <command> <prompt>');
         }
         method = 'ask.run';
+        // named before it is sent, with the warning (as the window's pages do)
+        stderr.writeln(
+          trf(
+            "Sent to {0}. It may pass your question on to other services (for example a cloud model); Maprisma Playground cannot check this.",
+            [args[1]],
+          ),
+        );
         params = {
           'target': {'kind': 'agent', 'command': args[1]},
           'prompt': args.sublist(2).join(' '),

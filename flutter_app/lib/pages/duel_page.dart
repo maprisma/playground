@@ -232,7 +232,15 @@ class _DuelPageState extends State<DuelPage> {
           ],
         ),
         vgap,
-        ActionButton(tr("Ask"), onPressed: a == null || b == null ? null : _ask, tooltip: tr("Both get the same question")),
+        SendNote([
+          for (final c in {?a, ?b}) c.destination,
+        ]),
+        vgap,
+        ActionButton(
+          tr("Ask"),
+          onPressed: a == null || b == null ? null : _ask,
+          tooltip: tr("Both get the same question"),
+        ),
         if (_pair != null) ...[
           vgap,
           IntrinsicHeight(

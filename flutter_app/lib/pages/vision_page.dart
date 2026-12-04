@@ -316,6 +316,11 @@ class _VisionPageState extends State<VisionPage> {
             ],
           ),
         vgap,
+        SendNote([
+          for (final c in agents)
+            if (chosen.contains(c.id)) c.destination,
+        ]),
+        vgap,
         ActionButton(
           tr("Ask"),
           onPressed: agents.isEmpty ? null : _ask,

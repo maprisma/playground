@@ -27,6 +27,7 @@ void main() {
     final result = await cli(['ask', 'pi', '2+2']);
     expect(result.exitCode, 0);
     expect(jsonDecode(const LineSplitter().convert(result.stdout as String).last)['result']['text'], '4');
+    expect(result.stderr, contains('Sent to pi. It may pass your question on to other services'));
   });
   test('CLI errors use a failing exit code', () async {
     expect((await cli(['call', 'unknown', '{}'])).exitCode, 1);

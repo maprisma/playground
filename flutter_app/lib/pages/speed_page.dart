@@ -134,6 +134,11 @@ class _SpeedPageState extends State<SpeedPage> {
             },
           ),
         vgap,
+        SendNote([
+          for (final c in all)
+            if (ticked.contains(c.id)) c.destination,
+        ]),
+        vgap,
         ActionButton(
           tr("Ask"),
           onPressed: all.isEmpty ? null : _ask,
