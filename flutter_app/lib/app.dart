@@ -37,7 +37,7 @@ List<(String, String)> get tabs => <(String, String)>[
   ('duel', tr("Head to head")),
   ('vision', tr("Vision")),
   ('generate', tr("Generate")),
-  ('local', tr("Local LLMs")),
+  ('local', tr("Model servers")),
 ];
 final tabKeys = {for (final t in tabs) t.$1};
 

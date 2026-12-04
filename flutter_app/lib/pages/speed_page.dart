@@ -108,7 +108,7 @@ class _SpeedPageState extends State<SpeedPage> {
         TabIntro(
           tr("Speed and cost"),
           tr(
-            "The same question to several agents and local models at once: how long each one takes, and its tokens and cost where it reports them (Claude Code and the local LLMs do).",
+            "The same question to several agents and local models at once: how long each one takes, and its tokens and cost where it reports them (Claude Code and the model servers do).",
           ),
         ),
         vgap,

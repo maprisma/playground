@@ -180,7 +180,7 @@ void main() {
     Rect rectOf(WidgetTester tester, String key) => tester.getRect(find.byKey(ValueKey(key)));
 
     testWidgets('wide: one line up to the symbols', (tester) async {
-      await pump(tester, width: 1600);
+      await pump(tester, width: 1700);
       final first = rectOf(tester, 'tab-chess'), last = rectOf(tester, 'tab-local');
       expect(last.top, first.top);
       expect(rectOf(tester, 'symbol-analyze').left - last.right, closeTo(8, 1));

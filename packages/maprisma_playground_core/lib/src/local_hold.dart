@@ -20,10 +20,6 @@ Map<String, List<String>> iniSections(String text) {
 
 bool hasMmproj(String body) => RegExp(r'^\s*mmproj\s*=\s*\S', multiLine: true).hasMatch(body);
 
-/// The user services a test may start when its local LLM server is not running. Never Ollama: no
-/// Maprisma app starts it for a question (it is not counted as local either, since it can forward
-/// a question to a cloud model); [LocalHold.open] says "Ollama is not running" instead.
-const localServices = {'llamacpp': 'llama-server', 'vllm': 'vllm', 'jan': 'jan', 'koboldcpp': 'koboldcpp'};
 String readyPath(String runtime) =>
     const {'llamacpp': '/health', 'ollama': '/api/version', 'koboldcpp': '/api/v1/model'}[runtime] ?? '/v1/models';
 Future<bool?> seesPictures(
@@ -77,91 +73,55 @@ Future<bool?> seesPictures(
   return null;
 }
 
-/// Keeps the server connected between questions; stops only a service started here,
-/// after its own connection has closed, and only if no clients remain.
+/// Keeps an already-running model server connected between questions.
+/// Never starts or stops a model server automatically; if it is not running, [open] reports
+/// `<server> is not running`.
 class LocalHold {
   LocalHold(
     this.runtime,
     this.http,
     this.runner, {
-    this.serviceExists,
-    this.controlService,
     List<int> Function(int)? listeners,
-    int Function(int)? clients,
     HttpClient Function()? clientFactory,
     this.pollInterval = const Duration(milliseconds: 500),
   }) : listeners = listeners ?? loopbackListeners,
-       clients = clients ?? localClients,
        clientFactory = clientFactory ?? HttpClient.new;
-  final bool Function()? serviceExists;
-  final Future<bool> Function(bool start)? controlService;
   final List<int> Function(int) listeners;
-  final int Function(int) clients;
   final HttpClient Function() clientFactory;
   final Duration pollInterval;
   final String runtime;
   final LocalHttp http;
   final ProcessRunner runner;
   String error = '';
-  bool _started = false, _released = false;
+  bool _released = false;
   Timer? _timer;
   Future<void>? _releaseFuture;
-  Future<void>? _stopAfter;
   HttpClient? _connection;
   Future<void>? _pinging;
   static final Set<LocalHold> _holds = {};
-  String get service => localServices[runtime] ?? '';
 
-  /// [error] as a whole sentence that names the server: "Ollama is not running" as it is (Ollama
-  /// is never started), `<server>: <error>` for Ollama otherwise, and
-  /// `<server> did not start: <error>` for other runtimes.
-  String get failure => error == tr("Ollama is not running")
+  /// [error] as a whole sentence that names the server: `<server> is not running` as it is,
+  /// `<server>: <error>` otherwise.
+  String get failure => error == trf("{0} is not running", [serverName(runtime)])
       ? error
-      : runtime == 'ollama'
-      ? trf("{0}: {1}", [serverName(runtime), error])
-      : trf("{0} did not start: {1}", [serverName(runtime), error]);
-  bool get _hasService =>
-      serviceExists?.call() ??
-      (service.isNotEmpty &&
-          [
-            '${runner.environment['HOME'] ?? '/'}/.config/systemd/user',
-            '/etc/systemd/user',
-            '/usr/lib/systemd/user',
-          ].any((d) => File('$d/$service.service').existsSync()));
+      : trf("{0}: {1}", [serverName(runtime), error]);
+
   Future<void> open({Duration wait = const Duration(seconds: 120), CancelToken? cancel}) async {
     _holds.add(this);
-    final port = portOf(runtime);
-    if (port == 0) {
-      error = tr("unknown local LLM");
-      return;
-    }
     try {
+      final port = portOf(runtime);
+      if (port == 0) {
+        error = tr("unknown model server");
+        return;
+      }
       cancel?.check();
       try {
         http.guard(port);
       } on Object {
-        // A foreign listener must never trigger start or receive a request.
+        // A foreign listener must never receive a request or be reported as not running.
         if (listeners(port).isNotEmpty) rethrow;
-        if (runtime == 'ollama') {
-          error = tr("Ollama is not running");
-          return;
-        }
-        if (!_hasService) {
-          error = tr("it is not running and cannot be started from here");
-          return;
-        }
-        final started = controlService != null
-            ? await controlService!(true)
-            : (await runner.run(
-                ['systemctl', '--user', 'start', '$service.service'],
-                cancel: cancel,
-                timeout: const Duration(seconds: 30),
-              )).ok;
-        if (!started) {
-          error = tr("it did not start");
-          return;
-        }
-        _started = true;
+        error = trf("{0} is not running", [serverName(runtime)]);
+        return;
       }
       final clock = Stopwatch()..start();
       while (!_released) {
@@ -181,7 +141,6 @@ class LocalHold {
       }
       if (_released) {
         error = tr("the app is closing");
-        await _stopOwn();
         return;
       }
       _connection = clientFactory()
@@ -232,54 +191,22 @@ class LocalHold {
     _pinging = null;
   }
 
-  Future<void> _stopOwn() async {
-    await _stopAfter;
-    if (_started && clients(portOf(runtime)) == 0) {
-      _started = false;
-      if (controlService != null) {
-        await controlService!(false).timeout(const Duration(seconds: 3), onTimeout: () => false);
-      } else {
-        // The work runner has already killed its children during app shutdown.
-        // Reserve 200 ms of the three-second stop budget for killing and reaping.
-        final stopper = ProcessRunner(environment: runner.environment);
-        try {
-          await stopper.run([
-            'systemctl',
-            '--user',
-            'stop',
-            '$service.service',
-          ], timeout: const Duration(milliseconds: 2800));
-        } finally {
-          await stopper.dispose();
-        }
-      }
-    }
-  }
-
   Future<void> release() => _releaseFuture ??= _release();
   Future<void> _release() async {
     _released = true;
     _timer?.cancel();
     _connection?.close(force: true);
-    // Closing the socket cancels the ping; a slow peer must not delay service cleanup.
-    try {
-      await _stopOwn();
-    } finally {
-      _holds.remove(this);
-    }
+    _holds.remove(this);
   }
 
-  static Future<void> stopAll({Future<void>? after}) async {
+  static Future<void> stopAll() async {
     final holds = _holds.toList();
-    for (final hold in holds) {
-      hold._stopAfter = after;
-    }
     await Future.wait(
       holds.map((h) async {
         try {
           await h.release();
         } on Object {
-          /* Shutdown must finish even if a service stop fails. */
+          /* Shutdown must finish even if closing a hold fails. */
         }
       }),
     );

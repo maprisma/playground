@@ -1825,6 +1825,8 @@ final class ChessSession extends ChangeNotifier {
     if (!game.playFromHere(player: game.position.turn)) {
       toast(game.error);
       game.error = '';
+    } else {
+      choice = game.position.turn == 'w' ? 'white' : 'black';
     }
     savedId = '';
     _changed();

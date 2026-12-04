@@ -10,7 +10,7 @@ Try out the AI agents on your computer, one test per tab:
 - **Head to head:** judge two answers blind.
 - **Vision:** test what they see in a picture.
 - **Generate:** make pictures from a text on your own graphics card with stable-diffusion.cpp.
-- **Local LLMs:** ask your local models and see their tokens per second.
+- **Model servers:** ask models on LLM servers at 127.0.0.1 and see their tokens per second.
 
 It is the Flutter port of [AI Playground](https://github.com/uBruckhaus/omarchy-ai-playground), the
 Omarchy plugin, for **KDE Plasma** and **COSMIC**. It goes with
@@ -119,9 +119,9 @@ page with a Back button, lit while it is open.
   [Z-Image-Turbo](https://huggingface.co/leejet/Z-Image-Turbo-GGUF) model. The first time, **Set
   up** downloads the program (about 40 MB) and the model with its text encoder (about 11 GB), each
   file checked against its SHA-256.
-- **Local LLMs:** one question to a model of an LLM server that answers at 127.0.0.1 (llama.cpp,
+- **Model servers:** one question to a model of an LLM server that answers at 127.0.0.1 (llama.cpp,
   LM Studio, Ollama, vLLM, Jan, KoboldCpp), with its time and tokens per second, optionally
-  compared with a second model. When two local models might not fit in the graphics card's memory
+  compared with a second model. When two models might not fit in the graphics card's memory
   together, you are asked first.
 
 Keys:
@@ -132,7 +132,7 @@ Keys:
   note about what is wrong (a `.txt` next to it). Settings › F12 saves a screenshot turns it off.
 
 **Dictation** (Omarchy): the microphone in the lower right corner of a question field (Speed and
-cost, Head to head, Vision, Generate, Local LLMs) works like Omarchy's dictation key: it starts
+cost, Head to head, Vision, Generate, Model servers) works like Omarchy's dictation key: it starts
 dictation with the cursor at the end of the field, or stops it when it runs.
 
 **Corners** (Settings): like the desktop's windows, slightly rounded (6 px), rounded (12 px) or
@@ -182,10 +182,10 @@ that name is sent to `huggingface.co`, never the names of your folders. If a vis
 there, **Download the vision file** puts it next to the model (checked by size and SHA-256) and adds
 it to `models.ini` as above.
 
-A local LLM server that is not running is started for a test with `systemctl --user start` (its
-user service: `llama-server`, `vllm`, `jan` or `koboldcpp`) and stopped again with
-`systemctl --user stop` when the test is over and nothing else uses it. Ollama is never started for
-a question: when it is not running, the test says "Ollama is not running".
+Model servers are never started or stopped automatically for a test (`llama-server`, `vllm`,
+`jan`, `koboldcpp`, `ollama`, `lmstudio`): when the server a test needs is not running, the test
+reports `<server> is not running` (for example `llama.cpp is not running` or `Ollama is not
+running`).
 
 These settings belong to the local LLM and Pi, so removing Maprisma Playground leaves them in place.
 Nothing else outside `~/.config/maprisma-playground`, `~/.local/share/maprisma-playground` and the
@@ -194,7 +194,7 @@ backups above is changed.
 ## Privacy
 
 **Every page names who gets the question before you send it**, right above its Ask (Speed and
-cost, Head to head, Vision, Local LLMs, Analyze, the chess opponent, the agent that reads a chess
+cost, Head to head, Vision, Model servers, Analyze, the chess opponent, the agent that reads a chess
 video): the agent, or the model server with its address and model, e.g. "llama.cpp at
 127.0.0.1:8080 (gemma)". The warning beside it is always shown: it may pass your question on to
 other services (for example a cloud model); Maprisma Playground cannot check this. That holds for a

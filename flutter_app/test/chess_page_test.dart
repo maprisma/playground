@@ -281,6 +281,61 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('Play from here after Agent against agent unlocks human moves and updates SendNote', (tester) async {
+    final codex = Agent({
+      'command': 'codex',
+      'name': 'Codex',
+      'installed': true,
+      'set_up': true,
+      'can_ask': true,
+      'plays_chess': true,
+    });
+    session.dispose();
+    session = ChessSession(core: core.start, settings: settings, agentsOf: () => [claude, codex]);
+    await pump(tester);
+
+    // Switch mode to Agent against agent: SendNote names both Codex (White) and Claude Code (Black).
+    await tester.tap(find.text('New game with White'));
+    await settle(tester);
+    await tester.tap(find.text('Agent against agent').last);
+    await settle(tester);
+    expect(session.choice, 'agents');
+    expect(find.textContaining('Sent to Codex, Claude Code. Each of them may pass'), findsOneWidget);
+
+    // Open a replay, step 1 move (1. e4, Black to move), then click Play from here.
+    session.openReplay(
+      SavedGame({
+        'id': 'g1',
+        'title': 'Test game',
+        'start': startFen,
+        'moves': ['e2e4', 'e7e5', 'g1f3'],
+      }),
+    );
+    await tester.pump();
+    await tester.tap(find.byTooltip('Next move'));
+    await tester.pump();
+    await tester.tap(find.text('Play from here'));
+    await tester.pump();
+
+    expect(session.choice, 'black');
+    expect(session.game.mode, ChessMode.game);
+    expect(session.game.playerSide, 'b');
+    expect(find.text('Your move.'), findsOneWidget);
+    expect(find.textContaining('Sent to Claude Code. It may pass'), findsOneWidget);
+    expect(find.textContaining('Codex, Claude Code'), findsNothing);
+
+    // Human moves e7 -> e5 as Black on the flipped board, which sends to Claude Code.
+    await tester.tapAt(center(tester, 'e7', flipped: true));
+    await tester.pump();
+    await tester.tapAt(center(tester, 'e5', flipped: true));
+    await tester.pump();
+    expect(at('e5'), 'p');
+    expect(at('e7'), '');
+    expect(core.chessAsks.single['moves'], ['e2e4', 'e7e5']);
+    expect(core.chessAsks.single['command'], 'claude');
+    await finish(tester);
+  });
+
   testWidgets('a reply that comes after a new game is dropped; an error offers Ask again', (tester) async {
     await pump(tester);
     await tester.tap(find.text('New game with White'));

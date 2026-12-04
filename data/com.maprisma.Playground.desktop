@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Maprisma Playground
-Comment=Try out the AI agents on your computer: analyze, chess, automaton, speed and cost, head to head, vision, pictures, local LLMs
+Comment=Try out the AI agents on your computer: analyze, chess, automaton, speed and cost, head to head, vision, pictures, model servers
 Exec=maprisma-playground
 Icon=com.maprisma.Playground
 Terminal=false

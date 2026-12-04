@@ -182,15 +182,9 @@ void main() {
     expect(File(chess).existsSync(), true);
   });
 
-  test('dispose kills every child group before bounded slow service stops', () async {
-    var up = false;
+  test('dispose kills every child group and closes active holds', () async {
     final client = FakeClient();
-    final http = c.LocalHttp(
-      guard: (_) {
-        if (!up) throw StateError('down');
-      },
-      clientFactory: () => FakeClient(),
-    );
+    final http = c.LocalHttp(guard: (_) {}, clientFactory: () => FakeClient());
     final core = c.CoreService(e.env, runner: e.runner, http: http);
     final pids = File('${e.home}/children');
     final exe = e.script(
@@ -202,33 +196,18 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
     final ids = pids.readAsStringSync().split(' ');
-    final hold = c.LocalHold(
-      'llamacpp',
-      http,
-      e.runner,
-      serviceExists: () => true,
-      listeners: (_) => [],
-      clients: (_) => 0,
-      clientFactory: () => client,
-      controlService: (start) async {
-        if (start) {
-          up = true;
-          return true;
-        }
-        expect(e.runner.liveCount, 0);
-        for (final pid in ids) {
-          final status = File('/proc/$pid/status');
-          if (status.existsSync()) expect(status.readAsStringSync(), contains('State:\tZ'));
-        }
-        return Completer<bool>().future; // Permanently stalled system service.
-      },
-    );
+    final hold = c.LocalHold('llamacpp', http, e.runner, listeners: (_) => [], clientFactory: () => client);
     await hold.open();
     final clock = Stopwatch()..start();
     await core.dispose();
     expect(clock.elapsed, lessThan(const Duration(seconds: 5)));
-    expect(clock.elapsed, greaterThan(const Duration(seconds: 2)));
     expect((await job).ok, false);
+    expect(e.runner.liveCount, 0);
+    for (final pid in ids) {
+      final status = File('/proc/$pid/status');
+      if (status.existsSync()) expect(status.readAsStringSync(), contains('State:\tZ'));
+    }
+    expect(client.closed, isTrue);
     expect(client.connect, isNotNull); // LocalHold installs the exact-connection guard too.
   });
   test('animated WebP prepares frame zero with a budget, not the full animation', () async {
@@ -294,33 +273,21 @@ void main() {
     expect(File(b).existsSync(), false);
   });
 
-  test('stalled systemctl stop is killed and reaped within three seconds', () async {
-    e.script(
-      'systemctl',
-      "import os,sys,time\nif 'start' in sys.argv:\n open(os.environ['HOME']+'/up','w').write('1')\nelse:\n open(os.environ['HOME']+'/stopper','w').write(str(os.getpid()));time.sleep(60)",
-    );
+  test('LocalHold never invokes systemctl to start or stop any model server', () async {
+    final marker = File('${e.home}/systemctl-called');
+    e.script('systemctl', "import os\nopen(os.environ['HOME']+'/systemctl-called','w').write('1')\n");
     final realHttp = c.LocalHttp(
-      guard: (_) {
-        if (!File('${e.home}/up').existsSync()) throw StateError('down');
-      },
+      guard: (_) => throw StateError('down'),
       clientFactory: () => FakeClient(),
     );
-    final realHold = c.LocalHold(
-      'llamacpp',
-      realHttp,
-      e.runner,
-      serviceExists: () => true,
-      listeners: (_) => [],
-      clients: (_) => 0,
-      clientFactory: () => FakeClient(),
-    );
-    await realHold.open();
-    await e.runner.dispose();
-    final clock = Stopwatch()..start();
-    await realHold.release();
-    expect(clock.elapsed, lessThan(const Duration(seconds: 3)));
-    final pid = File('${e.home}/stopper').readAsStringSync();
-    expect(File('/proc/$pid/status').existsSync(), false);
+    for (final runtime in ['llamacpp', 'vllm', 'jan', 'koboldcpp', 'ollama', 'lmstudio']) {
+      final hold = c.LocalHold(runtime, realHttp, e.runner, listeners: (_) => [], clientFactory: () => FakeClient());
+      await hold.open();
+      expect(hold.error, '${c.serverName(runtime)} is not running');
+      expect(hold.failure, '${c.serverName(runtime)} is not running');
+      await hold.release();
+    }
+    expect(marker.existsSync(), isFalse);
     realHttp.dispose();
   });
 }

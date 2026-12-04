@@ -39,7 +39,7 @@ pub const TABS: [(&str, &str); 8] = [
     ("duel", "Head to head"),
     ("vision", "Vision"),
     ("generate", "Generate"),
-    ("local", "Local LLMs"),
+    ("local", "Model servers"),
 ];
 
 pub fn menu() -> Item {

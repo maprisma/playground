@@ -40,7 +40,7 @@ An **answer** is
 | `gpu.check` | `{targets: [target]}` | `{fits: bool|null, message, needs: [{label, loaded, size: int|null, bytes_needed: int|null}], needed: int|null, free: int|null, total: int|null}` (gpu_check; asked before two local models run at once) |
 | `local.make_room` | `{target}` | `{}` (unloads other models as the plugin does between sequential runs) |
 
-### Asking (Speed and cost, Head to head, Vision, Local LLMs)
+### Asking (Speed and cost, Head to head, Vision, Model servers)
 | method | params | result |
 |---|---|---|
 | `ask.run` | `{target, prompt, images?: [path]}` | answer. Images only for `takes_images` agents or local vision models; untrusted text only for `reads_untrusted`. |

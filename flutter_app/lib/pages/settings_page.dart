@@ -179,10 +179,10 @@ class _SettingsPageState extends State<SettingsPage> {
                       "Chess: play against it, or let it play itself (Agent against agent), each side with its own strength, for example Master against Beginner.",
                     ),
                     tr(
-                      "Speed and cost, Head to head: the models of the LLM servers at 127.0.0.1 (see Local LLMs) take part next to the agents, so your agent can meet such a model, or two of them each other. The same one twice in Head to head keeps no score.",
+                      "Speed and cost, Head to head: the models of the LLM servers at 127.0.0.1 (see Model servers) take part next to the agents, so your agent can meet such a model, or two of them each other. The same one twice in Head to head keeps no score.",
                     ),
                     tr(
-                      "Vision: only agents that take pictures and run without tools (Claude Code, Pi). Local LLMs and the Automaton: no agent needed.",
+                      "Vision: only agents that take pictures and run without tools (Claude Code, Pi). Model servers and the Automaton: no agent needed.",
                     ),
                     tr(
                       "No agent offered: install one and sign in, or connect it to a local LLM (Maprisma does both). An agent that is installed but not signed in is not offered, since it could not answer.",
@@ -198,7 +198,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: lines([
                     tr(
-                      "When a test would use two or more different local models at the same time (two models on the Local LLMs tab, local models or agents that use a local LLM in Speed and cost or Head to head, such agents in Vision or agent against agent chess), Maprisma Playground first checks whether they fit in the GPU memory.",
+                      "When a test would use two or more different local models at the same time (two models on the Model servers tab, local models or agents that use a local LLM in Speed and cost or Head to head, such agents in Vision or agent against agent chess), Maprisma Playground first checks whether they fit in the GPU memory.",
                     ),
                     tr(
                       "Free GPU memory: what the graphics card reports (AMD through the kernel, NVIDIA through nvidia-smi). A model that is loaded already needs nothing more. Any other model needs about its file size plus a tenth, and half a GB for its context. The size comes from Ollama, or from the .gguf file in the usual model folders.",

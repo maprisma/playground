@@ -65,8 +65,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Play'), findsOneWidget);
 
-    // --- Local LLMs: the small Gemma answers, with tokens per second --------------------------------
-    await tab(tester, 'Local LLMs');
+    // --- Model servers: the small Gemma answers, with tokens per second -----------------------------
+    await tab(tester, 'Model servers');
     if (playground.locals.any((c) => c.name == localModel)) {
       await tester.tap(find.textContaining('Ollama ·').first);
       await tester.pump(const Duration(milliseconds: 400));

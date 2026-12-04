@@ -64,12 +64,13 @@ void main() {
     }
   });
 
-  testWidgets('Local LLMs: the models asked are named above Ask; a chosen model that is gone is not replaced', (
+  testWidgets('Model servers: the models asked are named above Ask; a chosen model that is gone is not replaced', (
     tester,
   ) async {
     final llama = _model('llamacpp', 'llama.cpp', 8080, 'gemma'), ollama = _model('ollama', 'Ollama', 11434, 'qwen');
     playground.locals = [llama, ollama];
     await show(tester, (host) => LocalPage(host: host, playground: playground));
+    expect(find.text('MODEL SERVERS'), findsOneWidget);
     expect(find.text('Sent to llama.cpp at 127.0.0.1:8080 (gemma). It $_warning'), findsOneWidget);
     // choose Ollama's model first
     await tester.tap(find.text('llama.cpp · gemma'));
@@ -92,7 +93,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('Local LLMs: scanning disables Ask and PromptField submit even with stale models', (tester) async {
+  testWidgets('Model servers: scanning disables Ask and PromptField submit even with stale models', (tester) async {
     final llama = _model('llamacpp', 'llama.cpp', 8080, 'gemma');
     playground
       ..locals = [llama]

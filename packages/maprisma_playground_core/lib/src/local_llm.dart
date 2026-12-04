@@ -7,7 +7,7 @@ import 'runner.dart';
 import 'loopback.dart';
 
 /// The LLM servers looked for at 127.0.0.1, in the family's order (llama.cpp, LM Studio, then
-/// Ollama, then the others): the first one found is the Local LLMs tab's first choice.
+/// Ollama, then the others): the first one found is the Model servers tab's first choice.
 const localServers = [
   ('llamacpp', 'llama.cpp', 8080),
   ('lmstudio', 'LM Studio', 1234),

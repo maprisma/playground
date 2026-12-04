@@ -109,7 +109,7 @@ class _LocalPageState extends State<LocalPage> {
     return PageScroll(
       children: [
         TabIntro(
-          tr("Local LLMs"),
+          tr("Model servers"),
           tr(
             "The LLM servers that answer at 127.0.0.1 (llama.cpp, LM Studio, Ollama, vLLM, Jan, KoboldCpp): one question to a model, with its time and tokens per second. Only servers that run under your own account are asked.",
           ),
@@ -129,7 +129,7 @@ class _LocalPageState extends State<LocalPage> {
               label: (c) => c.name,
               empty: p.scanning
                   ? tr("Looking…")
-                  : (locals.isEmpty ? tr("No local LLM server is running") : tr("Choose a model")),
+                  : (locals.isEmpty ? tr("No model server is running") : tr("Choose a model")),
               onChanged: (c) => setState(() => _first = c.id),
             ),
             Text(tr("compared with"), style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: look.fg)),

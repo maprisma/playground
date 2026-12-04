@@ -55,7 +55,7 @@ final class Contestant {
 }
 
 /// The agents set up here and the local LLM servers running: shared by every tab, refreshed by
-/// Local LLMs' Look again (and on start).
+/// Model servers' Look again (and on start).
 final class Playground extends ChangeNotifier {
   Playground(this.backend, {this.sharedAiFile});
   final Backend backend;

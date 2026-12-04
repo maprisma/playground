@@ -419,19 +419,12 @@ class CoreService {
 
   Future<void> dispose() => _disposing ??= () async {
     _closing = true;
-    final childrenGone = Completer<void>();
-    // Close holds now, but gate their slower service stops behind child cleanup.
-    final holdsStopped = LocalHold.stopAll(after: childrenGone.future);
     for (final token in _jobs.values) {
       token.cancel();
     }
     http.dispose();
-    try {
-      await runner.dispose();
-    } finally {
-      childrenGone.complete();
-    }
-    await holdsStopped;
+    await LocalHold.stopAll();
+    await runner.dispose();
     // Requests own their temporary folders and remove them before replying.
     final cleanup = Stopwatch()..start();
     while (_jobs.isNotEmpty && cleanup.elapsed < const Duration(milliseconds: 500)) {
