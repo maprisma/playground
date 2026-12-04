@@ -7,17 +7,16 @@ import 'package:maprisma_core_kit/ai.dart' hide catalogAskArgv;
 import 'runner.dart';
 import 'package:maprisma_core_kit/files.dart';
 
-/// The argv of a catalog helper's Ask: `{prompt}` replaced inside single elements (never
-/// through a shell; NULs dropped), `{effort}` (Maprisma's thinking time) left out. A prompt
-/// alone in an element never starts with `-`, so it can't be read as an option. With `stdin`
-/// the `{prompt}` elements go (the prompt is written to stdin).
+/// The argv of a catalog helper's Ask (never carries the prompt: prompts go on stdin only).
+/// Refuses any template containing `{prompt}` or `stdin == false` (fails closed).
+/// Drops `{effort}` placeholders.
 List<String> catalogAskArgv(List<String> template, String prompt, {bool stdin = false}) {
-  final clean = prompt.replaceAll('\x00', '');
-  final lone = clean.startsWith('-') ? ' $clean' : clean;
+  if (!stdin || template.isEmpty || template.any((a) => a.contains(helperPrompt))) {
+    throw ArgumentError('helper must read the prompt from stdin, never in argv');
+  }
   return [
     for (final a in template)
-      if (a != '{effort}' && !(stdin && a.contains(helperPrompt)))
-        a == helperPrompt ? lone : a.replaceAll(helperPrompt, clean),
+      if (a != '{effort}') a,
   ];
 }
 
@@ -59,6 +58,7 @@ class Answer {
 List<String> runArgv(String command, String text, {String level = 'normal', List<String>? effort, String model = ''}) {
   final a = adapter(command);
   if (a == null) return [];
+  if (a.argv.any((arg) => arg.contains(helperPrompt))) return [];
   if (model.isNotEmpty && (!modelFlags.containsKey(command) || modelName.stringMatch(model) != model)) {
     return [];
   }
@@ -69,7 +69,8 @@ List<String> runArgv(String command, String text, {String level = 'normal', List
   final placed = a.argv.contains('{effort}');
   return [
     for (final arg in a.argv)
-      if (arg == '{effort}') ...options else if (arg == '{prompt}') ...[if (!placed) ...options, text] else arg,
+      if (arg == '{effort}') ...options else arg,
+    if (!placed) ...options,
   ];
 }
 
@@ -88,23 +89,27 @@ BuiltAsk buildAsk(
   String model = '',
 }) {
   final a = adapter(command);
-  if (a != null && a.fromCatalog) {
-    // A catalog agent: its own argv with the prompt as one argument (or on stdin), no thinking
-    // time, model or pictures; its stdout is the answer.
-    if (model.isNotEmpty || images.isNotEmpty) return BuiltAsk([], null);
-    final argv = catalogAskArgv(a.argv, prompt, stdin: a.promptOnStdin);
-    return BuiltAsk(argv, a.promptOnStdin ? utf8.encode(prompt.replaceAll('\x00', '')) : null);
+  if (a == null) return BuiltAsk([], null);
+  if (a.fromCatalog) {
+    // A catalog agent reads the prompt only from stdin (plain text or agy stream-json),
+    // no thinking time, model or pictures.
+    if (model.isNotEmpty || images.isNotEmpty || !a.promptOnStdin) return BuiltAsk([], null);
+    final List<String> argv;
+    try {
+      argv = catalogAskArgv(a.argv, prompt, stdin: a.promptOnStdin);
+    } on ArgumentError {
+      return BuiltAsk([], null);
+    }
+    return BuiltAsk(argv, catalogAskStdin(prompt, helper: a.catalogHelper));
   }
-  const marker = '\u0000prompt\u0000';
   final argv = runArgv(
     command,
-    marker,
+    '',
     level: level,
     effort: !think && command == 'pi' ? ['--thinking', 'off'] : null,
     model: model,
   );
   if (argv.isEmpty) return BuiltAsk([], null);
-  var at = argv.indexOf(marker);
   if (command == 'claude') {
     if (images.isNotEmpty) {
       final blocks = [
@@ -117,9 +122,9 @@ BuiltAsk buildAsk(
               'data': base64Encode(File(path).readAsBytesSync()),
             },
           },
-        {'type': 'text', 'text': prompt},
+        {'type': 'text', 'text': prompt.replaceAll('\x00', '')},
       ];
-      argv.replaceRange(at, at + 1, ['--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose']);
+      argv.addAll(['--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose']);
       return BuiltAsk(
         argv,
         utf8.encode(
@@ -130,34 +135,41 @@ BuiltAsk buildAsk(
         ),
       );
     }
-    argv.insertAll(at, ['--output-format', 'json']);
-    at += 2;
+    argv.addAll(['--output-format', 'json']);
+    return BuiltAsk(argv, catalogAskStdin(prompt));
   }
   if (command == 'codex') {
     final opts = [
       for (final path in images) ...['-i', path],
     ];
-    argv.insertAll(at, opts);
-    at += opts.length;
+    final dash = argv.last == '-' ? argv.length - 1 : argv.length;
+    argv.insertAll(dash, opts);
+    return BuiltAsk(argv, catalogAskStdin(prompt));
   }
   if (command == 'pi') {
-    argv.insertAll(at, images.map((path) => '@$path'));
-    at += images.length;
+    argv.addAll(images.map((path) => '@$path'));
+    return BuiltAsk(argv, catalogAskStdin(prompt));
   }
-  if (const ['claude', 'codex', 'pi'].contains(command)) {
-    if (command == 'codex') {
-      argv[at] = '-';
-    } else {
-      argv.removeAt(at);
-    }
-    return BuiltAsk(argv, utf8.encode(prompt));
+  if (command == 'hermes') {
+    return BuiltAsk(argv, catalogAskStdin(prompt));
   }
-  argv[at] = prompt;
-  return BuiltAsk(argv, null);
+  return BuiltAsk([], null);
 }
 
 Answer parseAnswer(String command, String out) {
-  if (command != 'claude') return Answer(text: out.trim());
+  if (command != 'claude') {
+    final a = adapter(command);
+    if (a != null && catalogAskFormat(a.catalogHelper) == 'stream-json') {
+      try {
+        return Answer(text: catalogAskAnswer(a.catalogHelper, out).trim());
+      } on StateError catch (e) {
+        return Answer(error: e.message);
+      } on FormatException {
+        return Answer(error: tr("The agent gave an empty answer."));
+      }
+    }
+    return Answer(text: out.trim());
+  }
   Map? last;
   for (final line in [out, ...const LineSplitter().convert(out)]) {
     try {
@@ -229,10 +241,6 @@ Future<Answer> askAgent(
       final dest = p.join(folder.path, 'picture-${copies.length + 1}${p.extension(image).toLowerCase()}');
       await File(image).copy(dest);
       copies.add(dest);
-    }
-    final agent = adapter(command);
-    if (agent != null && agent.fromCatalog && !agent.promptOnStdin && utf8.encode(prompt).length > argvPromptMax) {
-      return Answer(error: tr("The question is too long for this agent."));
     }
     final built = buildAsk(command, prompt, images: copies, level: level, think: think, model: model);
     if (built.argv.isEmpty) return Answer(error: tr("This agent cannot be asked."));

@@ -67,6 +67,16 @@ class AgentAdapter {
 
   /// The prompt goes on stdin instead of an argument.
   bool get promptOnStdin => data['ask']['stdin'] == true;
+
+  /// View as a kit [CatalogHelper] for `catalogAskFormat`, `catalogAskStdin` and `catalogAskAnswer`.
+  CatalogHelper get catalogHelper => (
+    id: command,
+    name: name,
+    command: argv.isNotEmpty ? argv.first : command,
+    argv: argv,
+    stdin: promptOnStdin,
+    verified: verified,
+  );
 }
 
 AgentAdapter? adapter(String command) {
@@ -311,7 +321,8 @@ List<Map<String, dynamic>> get adapterData => [
     "command": "claude",
     "name": "Claude Code",
     "ask": {
-      "argv": ["claude", "-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "{prompt}"],
+      "argv": ["claude", "-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence"],
+      "stdin": true,
       "games": ["chess"],
       "effort": {
         "quick": ["--effort", "low"],
@@ -351,8 +362,10 @@ List<Map<String, dynamic>> get adapterData => [
         "--ephemeral",
         "--color",
         "never",
-        "{prompt}",
+        "{effort}",
+        "-",
       ],
+      "stdin": true,
       "games": ["chess"],
       "effort": {
         "quick": ["-c", "model_reasoning_effort=low"],
@@ -385,7 +398,8 @@ List<Map<String, dynamic>> get adapterData => [
     "command": "hermes",
     "name": "Hermes",
     "ask": {
-      "argv": ["hermes", "{effort}", "-t", "todo", "--ignore-rules", "-z", "{prompt}"],
+      "argv": ["hermes", "chat", "--query-file", "-", "--oneshot", "{effort}", "-t", "todo", "--ignore-rules"],
+      "stdin": true,
       "games": ["chess"],
       "effort": {
         "quick": ["--reasoning", "low"],
@@ -421,8 +435,8 @@ List<Map<String, dynamic>> get adapterData => [
         "--no-skills",
         "--no-context-files",
         "--no-prompt-templates",
-        "{prompt}",
       ],
+      "stdin": true,
       "games": ["chess"],
       "effort": {
         "quick": ["--thinking", "low"],

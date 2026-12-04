@@ -8,20 +8,22 @@ void main() {
   late TestEnvironment e;
   setUp(() => e = TestEnvironment());
   tearDown(() => e.dispose());
-  test('effort, model validation, Hermes insertion', () {
-    expect(runArgv('claude', 'P', level: 'deep').sublist(6), ['--effort', 'high', 'P']);
+  test('effort, model validation, Hermes insertion (prompt never in argv)', () {
+    expect(runArgv('claude', 'P', level: 'deep').sublist(6), ['--effort', 'high']);
     expect(runArgv('hermes', 'P', level: 'deep'), [
       'hermes',
+      'chat',
+      '--query-file',
+      '-',
+      '--oneshot',
       '--reasoning',
       'high',
       '-t',
       'todo',
       '--ignore-rules',
-      '-z',
-      'P',
     ]);
-    expect(runArgv('codex', 'P', level: 'max').sublist(8), ['-c', 'model_reasoning_effort=high', 'P']);
-    expect(runArgv('pi', 'P', level: 'quick').sublist(8), ['--thinking', 'low', 'P']);
+    expect(runArgv('codex', 'P', level: 'max').sublist(8), ['-c', 'model_reasoning_effort=high', '-']);
+    expect(runArgv('pi', 'P', level: 'quick').sublist(8), ['--thinking', 'low']);
     expect(runArgv('claude', 'P', model: 'vendor/model:tag'), containsAllInOrder(['--model', 'vendor/model:tag']));
     for (final bad in ['-option', '@file', 'a b', 'x\n', 'x\nBAD', 'a' * 161]) {
       expect(runArgv('pi', 'P', model: bad), isEmpty, reason: bad);
@@ -44,14 +46,10 @@ else: print(value)
       expect(data['mode'], 448);
       expect(data['files'], isEmpty);
       expect(Directory(data['cwd']).existsSync(), isFalse);
-      if (command == 'hermes') {
-        expect(data['argv'].last, prompt);
-        expect(data['stdin'], '');
-      } else {
-        expect(data['argv'], isNot(contains(prompt)));
-        expect(data['stdin'], prompt);
-      }
+      expect(data['argv'], isNot(contains(prompt)));
+      expect(data['stdin'], prompt);
       if (command == 'codex') expect(data['argv'].last, '-');
+      if (command == 'hermes') expect(data['argv'], containsAllInOrder(['chat', '--query-file', '-', '--oneshot']));
       if (command == 'claude') {
         expect(answer.tokensIn, 2);
         expect(answer.tokensOut, 3);
