@@ -8,32 +8,43 @@ import 'runner.dart';
 
 typedef ListenerGuard = void Function(int port);
 
+/// Checks a connected socket to `127.0.0.1:port` before the first byte; throws to refuse it.
+typedef ConnectionGuard = Future<void> Function(Socket socket, int port);
+
 /// Only literal IPv4 loopback HTTP. No proxies, redirects or unbounded reads.
+///
+/// [guard] ([requireOwnListener]) is a first filter before connecting (a clear "not running" or
+/// "another account" answer); the guard of every send is [connectionGuard]
+/// ([checkLoopbackPeer]): it runs on the connected socket and looks up the socket that accepted
+/// this very connection, so a listener that replaced the one seen before is checked itself.
 class LocalHttp {
   LocalHttp({
     ListenerGuard? guard,
     HttpClient Function()? clientFactory,
-    void Function(Socket)? connectionGuard,
+    ConnectionGuard? connectionGuard,
     Future<ConnectionTask<Socket>> Function(int)? connector,
   }) : guard = guard ?? requireOwnListener,
        clientFactory = clientFactory ?? HttpClient.new,
-       connectionGuard = connectionGuard ?? requireOwnConnection,
+       connectionGuard = connectionGuard ?? ((socket, port) => checkLoopbackPeer(socket, port)),
        connector = connector ?? ((port) => Socket.startConnect(InternetAddress.loopbackIPv4, port));
-  final void Function(Socket) connectionGuard;
+  final ConnectionGuard connectionGuard;
   final Future<ConnectionTask<Socket>> Function(int) connector;
 
-  /// HttpClient receives a socket only after its exact peer has been checked.
-  /// This runs on every new connection, including keep-alive replacements.
-  void secureClient(HttpClient client) {
+  /// Every connection of [client] goes to the fixed `127.0.0.1:`[port] (no proxy; a URI naming
+  /// another host or port is refused, never dialled) and is handed to HttpClient only after
+  /// [connectionGuard] passed on the connected socket: nothing (request line, headers, prompt)
+  /// is written before that check, and a refused socket is destroyed unused. This runs on every
+  /// new connection, including keep-alive replacements.
+  void secureClient(HttpClient client, int port) {
     client.connectionFactory = (uri, proxyHost, proxyPort) async {
-      if (uri.host != '127.0.0.1' || uri.scheme != 'http' || proxyHost != null) {
+      if (uri.host != '127.0.0.1' || uri.scheme != 'http' || uri.port != port || proxyHost != null) {
         throw StateError(tr("not a direct local HTTP connection"));
       }
-      final task = await connector(uri.port);
+      final task = await connector(port);
       return ConnectionTask.fromSocket(
-        task.socket.then((socket) {
+        task.socket.then((socket) async {
           try {
-            connectionGuard(socket);
+            await connectionGuard(socket, port);
             return socket;
           } on Object {
             socket.destroy();
@@ -64,11 +75,11 @@ class LocalHttp {
     }
     if (maxBytes < 0) throw ArgumentError(tr("not a byte limit"));
     cancel?.check();
-    guard(port);
+    guard(port); // a first filter; the guard is the check on the connection (secureClient)
     final client = clientFactory()
       ..findProxy = ((_) => 'DIRECT')
       ..connectionTimeout = timeout;
-    secureClient(client);
+    secureClient(client, port);
     final stopped = Completer<List<int>>();
     void stop(Object error) {
       if (!stopped.isCompleted) stopped.completeError(error);

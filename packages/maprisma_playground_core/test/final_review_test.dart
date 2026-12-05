@@ -127,17 +127,17 @@ void main() {
     expect(c.declaredSize(bad), isNull);
   });
 
-  test('exact established connection owner beats a valid listener and unrelated tuples', () {
+  test('exact accepted connection owner beats a valid listener and unrelated tuples', () {
     final dir = Directory('${e.home}/procnet')..createSync();
     const server = '0100007F:1F90', client = '0100007F:CAFE';
     void table(List<String> rows) => File('${dir.path}/tcp').writeAsStringSync('header\n${rows.join('\n')}\n');
-    final me = c.fileOwnerUid;
+    final me = c.fileOwnerUid, ours = InternetAddress.loopbackIPv4;
     table(['0: $server 00000000:0000 0A 0 0 0 $me', '1: $server $client 01 0 0 0 ${me + 1}']);
-    expect(() => c.requireOwnConnectionPorts(8080, 0xcafe, procNet: dir.path), throwsStateError);
+    expect(c.acceptingOwners(8080, ours, 0xcafe, procNet: dir.path), [me + 1]);
     table(['1: $server 0100007F:CAFF 01 0 0 0 $me']);
-    expect(() => c.requireOwnConnectionPorts(8080, 0xcafe, procNet: dir.path), throwsStateError);
+    expect(c.acceptingOwners(8080, ours, 0xcafe, procNet: dir.path), isEmpty);
     table(['1: $server $client 01 0 0 0 $me']);
-    c.requireOwnConnectionPorts(8080, 0xcafe, procNet: dir.path);
+    expect(c.acceptingOwners(8080, ours, 0xcafe, procNet: dir.path), [me]);
   });
 
   test('connected socket ownership rejection sends no HTTP or prompt bytes', () async {
@@ -151,7 +151,7 @@ void main() {
         connected = true;
         return ConnectionTask.fromSocket(Future.value(socket), () {});
       },
-      connectionGuard: (_) {
+      connectionGuard: (_, _) async {
         expect(connected, true);
         throw StateError('foreign established peer');
       },
@@ -237,7 +237,7 @@ void main() {
       guard: (_) {},
       clientFactory: () => probe,
       connector: (_) async => ConnectionTask.fromSocket(Future.value(socket), () {}),
-      connectionGuard: (_) => throw StateError('foreign peer'),
+      connectionGuard: (_, _) async => throw StateError('foreign peer'),
     );
     final hold = c.LocalHold('ollama', http, e.runner, clientFactory: () => holdClient);
     await hold.open();

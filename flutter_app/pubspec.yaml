@@ -1,7 +1,7 @@
 name: maprisma_playground
 description: "Maprisma Playground: try out the AI agents on your computer, a test per tab."
 publish_to: 'none'
-version: 0.4.7+15
+version: 0.4.8+16
 
 environment:
   sdk: ^3.13.5
@@ -12,14 +12,14 @@ dependencies:
   maprisma_core_kit:
     git:
       url: https://github.com/maprisma/maprisma-kit.git
-      ref: fd3212dc6100a3096efedd1e450914cfb49ff0c8 # v0.3.4
+      ref: 852cb6d16ae954f802e02e5ba8a832f4dd3c1636 # v0.3.5
       path: packages/maprisma_core_kit
   maprisma_playground_core:
     path: ../packages/maprisma_playground_core
   maprisma_ui:
     git:
       url: https://github.com/maprisma/maprisma-kit.git
-      ref: fd3212dc6100a3096efedd1e450914cfb49ff0c8 # v0.3.4
+      ref: 852cb6d16ae954f802e02e5ba8a832f4dd3c1636 # v0.3.5
       path: packages/maprisma_ui
   file_selector: ^1.1.0
   path: ^1.9.1

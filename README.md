@@ -204,7 +204,8 @@ up. The core's command line (`ask <agent> <question>`) prints the same note on s
 
 The agents send the question to their own providers, as they always do; Maprisma Playground adds
 nothing. LLM servers at 127.0.0.1 are asked only when they run under your own account, and without
-a proxy setting. Generate downloads only from GitHub (stable-diffusion.cpp's release, checked by its
+a proxy setting: after connecting and before the first byte, Maprisma Playground looks up the socket
+that accepted that very connection and refuses (sending nothing) unless it is yours. Generate downloads only from GitHub (stable-diffusion.cpp's release, checked by its
 published digest) and Hugging Face (files pinned by size and SHA-256). Hugging Face's API is asked
 for a vision file only when you click **Look up on Hugging Face…** on the Analyze page, with the
 repository name you type; the file it offers is downloaded only when you click **Download the vision

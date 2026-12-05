@@ -146,7 +146,7 @@ class LocalHold {
       _connection = clientFactory()
         ..findProxy = ((_) => 'DIRECT')
         ..connectionTimeout = const Duration(seconds: 5);
-      http.secureClient(_connection!);
+      http.secureClient(_connection!, port);
       await _ping();
       if (!_released) _timer = Timer.periodic(const Duration(seconds: 2), (_) => unawaited(_ping()));
     } on Cancelled {
@@ -182,7 +182,7 @@ class LocalHold {
         _connection?.close(force: true);
         if (!_released) {
           _connection = clientFactory()..findProxy = ((_) => 'DIRECT');
-          http.secureClient(_connection!);
+          http.secureClient(_connection!, portOf(runtime));
         }
       }
     }();
