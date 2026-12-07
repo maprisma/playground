@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:maprisma_playground_core/maprisma_playground_core.dart';
+import 'package:maprisma_ui/update.dart';
 
 import '../app.dart';
 import '../skin.dart';
@@ -10,10 +11,18 @@ import 'page_head.dart';
 /// build_settings_page: General (Language, Corners, Text in choice boxes, F12 saves a screenshot),
 /// then how it works, in cards that fold. No Look: Maprisma Playground follows the desktop's colours.
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, required this.host, required this.onBack, required this.onLookChanged, this.rounding});
+  const SettingsPage({
+    super.key,
+    required this.host,
+    required this.onBack,
+    required this.onLookChanged,
+    this.rounding,
+    this.updater,
+  });
   final Host host;
   final VoidCallback onBack, onLookChanged;
   final int? rounding;
+  final Updater? updater;
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
@@ -168,6 +177,13 @@ class _SettingsPageState extends State<SettingsPage> {
               vgap,
               group,
               vgap,
+              if (widget.updater case final updater?) ...[
+                UpdateSettingsSection(
+                  updater: updater,
+                  language: currentLanguage,
+                ),
+                vgap,
+              ],
               FoldCard(
                 title: tr("One agent or none"),
                 initiallyOpen: true,

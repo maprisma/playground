@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:maprisma_playground_core/maprisma_playground_core.dart';
+import 'package:maprisma_ui/update.dart';
 import 'package:maprisma_ui/window.dart';
 import 'package:maprisma_ui/window_style.dart';
 
@@ -64,13 +65,23 @@ final class Host {
 }
 
 class PlaygroundApp extends StatefulWidget {
-  const PlaygroundApp({super.key, required this.settings, required this.playground, this.args = const [], this.look = const {}});
+  const PlaygroundApp({
+    super.key,
+    required this.settings,
+    required this.playground,
+    this.args = const [],
+    this.look = const {},
+    this.updater,
+    this.startUpdater = false,
+  });
   final Settings settings;
 
   /// The desktop's look read before the window opened (desktop_look.dart).
   final Map<String, dynamic> look;
   final Playground playground;
   final List<String> args;
+  final Updater? updater;
+  final bool startUpdater;
   @override
   State<PlaygroundApp> createState() => _PlaygroundAppState();
 }
@@ -138,10 +149,26 @@ class _PlaygroundAppState extends State<PlaygroundApp> with WidgetsBindingObserv
   final _busy = BusyMarker(busyMarkerPath(Platform.environment));
   DateTime? _lookRead;
   bool _reading = false;
+  late final Updater _updater;
+  late final bool _ownsUpdater;
 
   @override
   void initState() {
     super.initState();
+    _ownsUpdater = widget.updater == null;
+    _updater = widget.updater ??
+        Updater(
+          UpdateApp(
+            id: 'playground',
+            repo: 'maprisma/playground',
+            assetPrefix: 'Maprisma-Playground',
+            version: '0.4.9',
+          ),
+          language: currentLanguage,
+        );
+    if (widget.startUpdater) {
+      unawaited(_updater.start());
+    }
     WidgetsBinding.instance.addObserver(this);
     _esc.attach();
     _windowPlace.start();
@@ -207,6 +234,7 @@ class _PlaygroundAppState extends State<PlaygroundApp> with WidgetsBindingObserv
     Work.unwatch(widget.playground.backend);
     _windowSize.dispose();
     _windowPlace.dispose();
+    if (_ownsUpdater) _updater.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -244,6 +272,7 @@ class _PlaygroundAppState extends State<PlaygroundApp> with WidgetsBindingObserv
         args: widget.args,
         rounding: rounding,
         onLookChanged: () => setState(() {}),
+        updater: _updater,
       ),
     );
   }
@@ -259,6 +288,7 @@ class Shell extends StatefulWidget {
     required this.onLookChanged,
     this.screenshots,
     this.esc,
+    this.updater,
   });
   final Settings settings;
   final Playground playground;
@@ -272,6 +302,7 @@ class Shell extends StatefulWidget {
 
   /// Where F12 saves its pictures (tests); null: ~/Pictures/Maprisma Playground.
   final String? screenshots;
+  final Updater? updater;
   @override
   State<Shell> createState() => _ShellState();
 }
@@ -503,7 +534,7 @@ class _ShellState extends State<Shell> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AppHeader(page: _page, onShow: _show),
+            AppHeader(page: _page, onShow: _show, updater: widget.updater),
             Expanded(
               child: Stack(
                 fit: StackFit.expand,
@@ -532,6 +563,7 @@ class _ShellState extends State<Shell> {
                           rounding: widget.rounding,
                           onBack: () => _show(_lastTab),
                           onLookChanged: widget.onLookChanged,
+                          updater: widget.updater,
                         ),
                         'games' => GamesPage(
                           host: _host,
@@ -554,9 +586,10 @@ class _ShellState extends State<Shell> {
 /// build_header: the gamepad, the name, the tabs (wrapping onto more lines in a narrow window and
 /// filling the header's width), then Analyze, Information and Settings, always in view.
 class AppHeader extends StatelessWidget {
-  const AppHeader({super.key, required this.page, required this.onShow});
+  const AppHeader({super.key, required this.page, required this.onShow, this.updater});
   final String page;
   final ValueChanged<String> onShow;
+  final Updater? updater;
 
   @override
   Widget build(BuildContext context) {
@@ -583,6 +616,25 @@ class AppHeader extends StatelessWidget {
             child: HeaderTabs(page: page, onShow: onShow),
           ),
           const SizedBox(width: 8),
+          if (updater case final u?) ...[
+            UpdateHeaderButton(
+              updater: u,
+              onOpenSettings: () => onShow('settings'),
+              language: currentLanguage,
+            ),
+            StreamBuilder<UpdateStatus>(
+              stream: u.status,
+              initialData: u.current,
+              builder: (_, snap) {
+                final st = snap.data ?? u.current;
+                final shown =
+                    st.hasUpdate ||
+                    st.compat.state == CompatState.updateNeeded ||
+                    st.compat.state == CompatState.note;
+                return shown ? const SizedBox(width: 8) : const SizedBox.shrink();
+              },
+            ),
+          ],
           // Symbols that open a page with Back; lit while it is open.
           for (final (key, icon, tip) in [
             ('analyze', Icons.science_outlined, tr("Analyze")),

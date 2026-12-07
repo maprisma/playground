@@ -24,5 +24,5 @@ Future<void> main(List<String> args) async {
   playground.scan();
   // The desktop's colours and corners before the first frame (then again while it runs).
   final look = await readDesktopLook().catchError((_) => <String, dynamic>{});
-  runApp(PlaygroundApp(settings: settings, playground: playground, args: args, look: look));
+  runApp(PlaygroundApp(settings: settings, playground: playground, args: args, look: look, startUpdater: true));
 }
