@@ -283,6 +283,8 @@
  "it did not answer": "Brak odpowiedzi",
  "it has no vision file (mmproj) next to its model file; put it there, or look it up on Hugging Face (Analyze page)": "nie ma pliku wizji (mmproj) obok swojego pliku modelu; umieść go tam lub wyszukaj na Hugging Face (strona Analizuj)",
  "it took longer than 15 minutes": "Trwało dłużej niż 15 minut",
+ "its model folder": "jego folderze modeli",
+ "llama.cpp is running — no models in {0} yet.": "llama.cpp działa — w {0} nie ma jeszcze modeli.",
  "move counters must be numbers": "Liczniki ruchów muszą być liczbami",
  "move counters out of range": "Liczniki ruchów poza zakresem",
  "no checksum: nothing is downloaded": "Brak sumy kontrolnej: nic nie zostanie pobrane",

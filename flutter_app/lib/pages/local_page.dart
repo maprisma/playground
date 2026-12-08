@@ -129,7 +129,9 @@ class _LocalPageState extends State<LocalPage> {
               label: (c) => c.name,
               empty: p.scanning
                   ? tr("Looking…")
-                  : (locals.isEmpty ? tr("No model server is running") : tr("Choose a model")),
+                  : (locals.isEmpty
+                        ? (p.notReady.firstOrNull ?? tr("No model server is running"))
+                        : tr("Choose a model")),
               onChanged: (c) => setState(() => _first = c.id),
             ),
             Text(tr("compared with"), style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: look.fg)),

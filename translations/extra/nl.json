@@ -283,6 +283,8 @@
  "it did not answer": "Heeft niet geantwoord",
  "it has no vision file (mmproj) next to its model file; put it there, or look it up on Hugging Face (Analyze page)": "het heeft geen beeldbestand (mmproj) naast zijn modelbestand; zet het daar, of zoek het op Hugging Face (pagina Analyseren)",
  "it took longer than 15 minutes": "Duurde langer dan 15 minuten",
+ "its model folder": "zijn modelmap",
+ "llama.cpp is running — no models in {0} yet.": "llama.cpp draait — nog geen modellen in {0}.",
  "move counters must be numbers": "Zettentellers moeten getallen zijn",
  "move counters out of range": "Zettentellers buiten bereik",
  "no checksum: nothing is downloaded": "Geen controlesom: er wordt niets gedownload",

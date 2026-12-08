@@ -88,9 +88,14 @@ final class Playground extends ChangeNotifier {
     if (id == sharedHelperAuto || commands.contains(id)) return null;
     return agents.where((a) => a.command == id).firstOrNull?.name ?? id;
   }
+
   List<Agent> agents = const [];
   List<Contestant> locals = const [];
   List<String> notes = const [];
+
+  /// Servers that run but have no model they can load ("llama.cpp is running — no models in
+  /// ~/… yet."): shown instead of models when none is found.
+  List<String> notReady = const [];
   bool scanning = false, loaded = false;
 
   List<Agent> get ready => agents.where((a) => a.ready).toList();
@@ -114,29 +119,44 @@ final class Playground extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The `local.servers` answer taken in: its models become [locals]; a server that runs
+  /// without a model it can load (llama.cpp's router lists models.ini presets without a model
+  /// file) is [notReady] instead; errors and, next to found models, the not-ready ones are [notes].
+  @visibleForTesting
+  void applyServers(List<Object?> servers) {
+    final found = <Contestant>[], problems = <String>[], empty = <String>[];
+    for (final raw in servers) {
+      final s = (raw as Map).cast<String, dynamic>();
+      final name = '${s['name'] ?? s['runtime']}';
+      if (s['error'] is String && (s['error'] as String).isNotEmpty) {
+        problems.add(
+          '$name: ${s['error'] == 'another account' ? tr('runs under another account; not asked') : s['error']}',
+        );
+        continue;
+      }
+      if (s['no_models'] == true) {
+        final folder = '${s['folder'] ?? ''}';
+        empty.add(
+          trf("llama.cpp is running — no models in {0} yet.", [folder.isEmpty ? tr("its model folder") : folder]),
+        );
+      }
+      for (final m in (s['models'] as List? ?? const [])) {
+        found.add(Contestant.local(port: s['port'] as int, runtime: '${s['runtime']}', server: name, model: '$m'));
+      }
+    }
+    locals = found;
+    notReady = empty;
+    notes = [...problems, if (found.isNotEmpty) ...empty];
+  }
+
   Future<void> scan() async {
     scanning = true;
     notifyListeners();
     try {
-      final r = await backend.call('local.servers');
-      final found = <Contestant>[], problems = <String>[];
-      for (final raw in (r['servers'] as List? ?? const [])) {
-        final s = (raw as Map).cast<String, dynamic>();
-        final name = '${s['name'] ?? s['runtime']}';
-        if (s['error'] is String && (s['error'] as String).isNotEmpty) {
-          problems.add(
-            '$name: ${s['error'] == 'another account' ? tr('runs under another account; not asked') : s['error']}',
-          );
-          continue;
-        }
-        for (final m in (s['models'] as List? ?? const [])) {
-          found.add(Contestant.local(port: s['port'] as int, runtime: '${s['runtime']}', server: name, model: '$m'));
-        }
-      }
-      locals = found;
-      notes = problems;
+      applyServers((await backend.call('local.servers'))['servers'] as List? ?? const []);
     } on Object catch (e) {
       locals = const [];
+      notReady = const [];
       notes = ['$e'];
     }
     scanning = false;
@@ -358,7 +378,5 @@ class SendNote extends StatelessWidget {
 
 /// What a page says when the helper chosen for every Maprisma app (Maprisma Settings › AI) is
 /// not available on it: nothing else is picked in its place.
-String missingHelperText(String name) => trf(
-  "{0}, the AI helper chosen for every Maprisma app, is not available here. Choose an agent.",
-  [name],
-);
+String missingHelperText(String name) =>
+    trf("{0}, the AI helper chosen for every Maprisma app, is not available here. Choose an agent.", [name]);

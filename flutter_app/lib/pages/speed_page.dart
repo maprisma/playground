@@ -133,6 +133,8 @@ class _SpeedPageState extends State<SpeedPage> {
               );
             },
           ),
+        // A model server that runs without a model it can load (llama.cpp without GGUF files).
+        if (!all.any((c) => !c.isAgent)) ...[for (final n in widget.playground.notReady) Hint(n)],
         vgap,
         SendNote([
           for (final c in all)

@@ -5,6 +5,8 @@ import 'agent_run.dart';
 import 'netfetch.dart';
 import 'runner.dart';
 import 'loopback.dart';
+import 'package:maprisma_core_kit/ai.dart' show loadableLocalServerModels, llamaModelsDir;
+import 'package:maprisma_core_kit/screenshot.dart' show homeShort;
 
 /// The LLM servers looked for at 127.0.0.1, in the family's order (llama.cpp, LM Studio, then
 /// Ollama, then the others): the first one found is the Model servers tab's first choice.
@@ -45,11 +47,13 @@ String runtimeOf(int port) {
   return '';
 }
 
+/// The ids of the models a server can load: llama.cpp's router also lists models.ini presets
+/// without a model file, which are left out ([loadableLocalServerModels]).
 List<String> modelIds(Object? data) {
   if (data is! Map || data['data'] is! List) return [];
   return [
-    for (final row in data['data'])
-      if (row is Map && row['id'] is String) row['id'] as String,
+    for (final row in loadableLocalServerModels(data['data'] as List))
+      if (row['id'] is String) row['id'] as String,
   ].where((s) => s.isNotEmpty && s.length <= 300 && !RegExp(r'[\x00-\x1f\x7f]').hasMatch(s)).take(200).toList();
 }
 
@@ -67,12 +71,16 @@ Answer chatAnswer(Object? data) {
 }
 
 class LocalLlm {
-  LocalLlm(this.http, {List<int> Function(int)? listeners, int? uid})
+  LocalLlm(this.http, {List<int> Function(int)? listeners, int? uid, String? Function()? modelsDir})
     : listeners = listeners ?? loopbackListeners,
-      uid = uid ?? currentUid();
+      uid = uid ?? currentUid(),
+      modelsDir = modelsDir ?? llamaModelsDir;
   final LocalHttp http;
   final List<int> Function(int) listeners;
   final int uid;
+
+  /// llama.cpp's models folder (only shown to the user, never used to load anything).
+  final String? Function() modelsDir;
   Future<List<Map<String, Object?>>> servers({CancelToken? cancel}) async {
     final found = <Map<String, Object?>>[];
     for (final (key, name, port) in localServers) {
@@ -83,11 +91,15 @@ class LocalLlm {
         continue;
       }
       try {
+        final models = modelIds(await http.json(port, '/v1/models', cancel: cancel));
         found.add({
           'port': port,
           'runtime': key,
           'name': name,
-          'models': modelIds(await http.json(port, '/v1/models', cancel: cancel)),
+          'models': models,
+          // llama.cpp runs but has no model it can load (a fresh install, or models.ini presets
+          // without a GGUF file): the page says so instead of listing models.
+          if (key == 'llamacpp' && models.isEmpty) ...{'no_models': true, 'folder': homeShort(modelsDir() ?? '')},
         });
       } on Cancelled {
         rethrow;

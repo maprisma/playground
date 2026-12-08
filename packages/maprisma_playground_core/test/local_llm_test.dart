@@ -160,6 +160,58 @@ void main() {
     expect(servers.firstWhere((s) => s['port'] == 11434)['models'], isEmpty);
     expect(http.calls.single.$1, 8080);
   });
+  test('llama.cpp presets without a model file are no models; a models_dir row is', () async {
+    Map<String, Object?> preset(String id) => {
+      'id': id,
+      'source': 'preset',
+      'status': {
+        'value': 'unloaded',
+        'args': ['llama-server', '--alias', id, '-c', '4096'],
+      },
+    };
+    final http = FakeHttp()
+      ..replies['/v1/models'] = {
+        'data': [preset('qwen'), preset('gemma')],
+      };
+    String? asked;
+    final local = LocalLlm(
+      http,
+      listeners: (p) => p == 8080 ? [1001] : [],
+      uid: 1001,
+      modelsDir: () => asked = '${e.home}/models',
+    );
+    var llama = (await local.servers()).single;
+    expect(llama['models'], isEmpty);
+    expect(llama['no_models'], isTrue);
+    expect(asked, isNotNull);
+    expect(localServerModelsState((http.replies['/v1/models'] as Map)['data'] as List), LocalServerModels.notLoadable);
+
+    http.replies['/v1/models'] = {
+      'data': [
+        preset('qwen'),
+        {
+          'id': 'tiny',
+          'source': 'models_dir',
+          'status': {
+            'value': 'unloaded',
+            'args': ['llama-server', '--model', '/models/tiny.gguf'],
+          },
+        },
+      ],
+    };
+    llama = (await local.servers()).single;
+    expect(llama['models'], ['tiny']);
+    expect(llama.containsKey('no_models'), isFalse);
+    // Rows without a status (single-model llama-server, LM Studio, Ollama) stay models.
+    expect(
+      modelIds({
+        'data': [
+          {'id': 'one'},
+        ],
+      }),
+      ['one'],
+    );
+  });
   test('local chat payload and usage', () async {
     final http = FakeHttp()
       ..replies['/v1/chat/completions'] = {
