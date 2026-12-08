@@ -162,7 +162,7 @@ class _PlaygroundAppState extends State<PlaygroundApp> with WidgetsBindingObserv
             id: 'playground',
             repo: 'maprisma/playground',
             assetPrefix: 'Maprisma-Playground',
-            version: '0.4.10',
+            version: '0.4.11',
           ),
           language: currentLanguage,
         );
