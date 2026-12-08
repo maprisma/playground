@@ -202,6 +202,13 @@ void main() {
     llama = (await local.servers()).single;
     expect(llama['models'], ['tiny']);
     expect(llama.containsKey('no_models'), isFalse);
+    // Another service on :8080 that answers no OpenAI model list is never "llama.cpp, no models".
+    for (final odd in <Object>[{}, [], {'status': 'ok'}]) {
+      http.replies['/v1/models'] = odd;
+      llama = (await local.servers()).single;
+      expect(llama['models'], isEmpty);
+      expect(llama.containsKey('no_models'), isFalse, reason: '$odd');
+    }
     // Rows without a status (single-model llama-server, LM Studio, Ollama) stay models.
     expect(
       modelIds({

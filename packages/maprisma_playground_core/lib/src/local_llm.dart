@@ -91,7 +91,11 @@ class LocalLlm {
         continue;
       }
       try {
-        final models = modelIds(await http.json(port, '/v1/models', cancel: cancel));
+        final reply = await http.json(port, '/v1/models', cancel: cancel);
+        final models = modelIds(reply);
+        // only an OpenAI model list (`data`) tells that llama.cpp has no model; another service
+        // answering on the port is never named so
+        final listed = reply is Map && reply['data'] is List;
         found.add({
           'port': port,
           'runtime': key,
@@ -99,7 +103,7 @@ class LocalLlm {
           'models': models,
           // llama.cpp runs but has no model it can load (a fresh install, or models.ini presets
           // without a GGUF file): the page says so instead of listing models.
-          if (key == 'llamacpp' && models.isEmpty) ...{'no_models': true, 'folder': homeShort(modelsDir() ?? '')},
+          if (key == 'llamacpp' && listed && models.isEmpty) ...{'no_models': true, 'folder': homeShort(modelsDir() ?? '')},
         });
       } on Cancelled {
         rethrow;
