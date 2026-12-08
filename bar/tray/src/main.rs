@@ -3,6 +3,7 @@
 // otherwise (`maprisma-playground --toggle`); the menu opens it on a tab. Its title starts with
 // "Maprisma", so the Maprisma Icons panel widget shows it among the others.
 mod model;
+mod watcher;
 use model::Action;
 use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
 use tokio::sync::{Mutex, mpsc};
@@ -50,11 +51,33 @@ const fn libc_flags() -> i32 {
     0o400000 | 0o4000
 }
 /// The marker counts only while the app that wrote it is still alive (a crash leaves it behind).
+#[cfg(test)]
 fn busy_from(marker: Option<&std::path::Path>, proc: &std::path::Path) -> bool {
-    let Some(text) = marker.and_then(read_marker) else {
-        return false;
-    };
-    text.trim().parse::<u32>().is_ok_and(|pid| proc.join(pid.to_string()).exists())
+    MarkerCache::default().busy(marker, proc)
+}
+/// The marker's pid, read again only when the marker changed (its time, size or inode); in between
+/// a look at the file and at the app's /proc entry is all it takes.
+#[derive(Default)]
+struct MarkerCache {
+    stamp: Option<(std::time::SystemTime, u64, u64)>,
+    pid: Option<u32>,
+}
+impl MarkerCache {
+    fn busy(&mut self, marker: Option<&std::path::Path>, proc: &std::path::Path) -> bool {
+        let stamp = marker
+            .and_then(|m| std::fs::symlink_metadata(m).ok())
+            .filter(|m| m.is_file())
+            .and_then(|m| Some((m.modified().ok()?, m.len(), std::os::unix::fs::MetadataExt::ino(&m))));
+        let (Some(path), Some(stamp)) = (marker, stamp) else {
+            *self = Self::default();
+            return false;
+        };
+        if self.stamp != Some(stamp) {
+            self.stamp = Some(stamp);
+            self.pid = read_marker(path).and_then(|t| t.trim().parse::<u32>().ok());
+        }
+        self.pid.is_some_and(|pid| proc.join(pid.to_string()).exists())
+    }
 }
 
 type Props = HashMap<String, OwnedValue>;
@@ -326,7 +349,7 @@ fn execute(action: Action) {
     }
 }
 
-#[tokio::main]
+#[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(Mutex::new(State { menu: model::menu(), revision: 1 }));
     let (tx, mut rx) = mpsc::unbounded_channel();
@@ -344,52 +367,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         return Ok(());
     }
-    // Checking the unique owner also handles Plasma starting after us and watcher restarts.
-    let watcher_connection = connection.clone();
-    tokio::spawn(async move {
-        let mut registered = String::new();
-        loop {
-            let owner = match zbus::fdo::DBusProxy::new(&watcher_connection).await {
-                Ok(p) => p
-                    .get_name_owner("org.kde.StatusNotifierWatcher".try_into().unwrap())
-                    .await
-                    .ok()
-                    .map(|s| s.to_string())
-                    .unwrap_or_default(),
-                Err(_) => String::new(),
-            };
-            if owner.is_empty() {
-                registered.clear();
-            } else if owner != registered {
-                if let Ok(proxy) = zbus::Proxy::new(
-                    &watcher_connection,
-                    owner.as_str(),
-                    "/StatusNotifierWatcher",
-                    "org.kde.StatusNotifierWatcher",
-                )
-                .await
-                {
-                    if proxy
-                        .call::<_, _, ()>(
-                            "RegisterStatusNotifierItem",
-                            &(BUS_NAME,),
-                        )
-                        .await
-                        .is_ok()
-                    {
-                        registered = owner;
-                    }
-                }
-            }
-            tokio::time::sleep(Duration::from_secs(2)).await;
-        }
-    });
+    // Registered now and whenever a watcher (re)appears: Plasma or the shell starting after us,
+    // a panel restart.
+    tokio::spawn(watcher::keep_registered(connection.clone(), BUS_NAME.into()));
     // The gamepad follows the app's busy marker (checked every second).
     let icon_connection = connection.clone();
     tokio::spawn(async move {
         let marker = busy_marker();
+        let mut cache = MarkerCache::default();
         loop {
-            let busy = busy_from(marker.as_deref(), std::path::Path::new("/proc"));
+            let busy = cache.busy(marker.as_deref(), std::path::Path::new("/proc"));
             if BUSY.swap(busy, std::sync::atomic::Ordering::Relaxed) != busy
                 && let Ok(emitter) = SignalEmitter::new(&icon_connection, "/StatusNotifierItem")
             {
@@ -432,6 +419,16 @@ mod tests {
         std::fs::write(&marker, "4242\n").unwrap();
         std::os::unix::fs::symlink(&marker, &link).unwrap();
         assert!(!busy_from(Some(&link), &proc), "a link is not read");
+        let mut cache = MarkerCache::default();
+        std::fs::write(&marker, "4242\n").unwrap();
+        assert!(cache.busy(Some(&marker), &proc), "cached: busy");
+        std::fs::remove_dir(proc.join("4242")).unwrap();
+        assert!(!cache.busy(Some(&marker), &proc), "same marker, app gone: idle");
+        std::fs::create_dir_all(proc.join("4343")).unwrap();
+        std::fs::write(&marker, "4343\n").unwrap();
+        assert!(cache.busy(Some(&marker), &proc), "a rewritten marker is read again");
+        std::fs::remove_file(&marker).unwrap();
+        assert!(!cache.busy(Some(&marker), &proc), "marker gone: idle");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
