@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:maprisma_playground_core/maprisma_playground_core.dart';
+import 'package:maprisma_ui/errors.dart' show installMaprismaErrorHandlers;
 
 import 'app.dart';
 import 'backend.dart';
@@ -8,6 +9,7 @@ import 'window.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  installMaprismaErrorHandlers(appId: 'maprisma-playground');
   final settings = Settings(Places.fromEnv());
   // Rule 5a: the window opens at the size the user left it (clamped to the screen by the runner).
   try {

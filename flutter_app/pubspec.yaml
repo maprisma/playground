@@ -14,7 +14,7 @@ dependencies:
       url: https://github.com/maprisma/maprisma-kit.git
       path: packages/maprisma_core_kit
       tag_pattern: v{{version}}
-    version: ^0.5.0
+    version: ^0.5.1
   maprisma_playground_core:
     path: ../packages/maprisma_playground_core
   maprisma_ui:
@@ -22,7 +22,7 @@ dependencies:
       url: https://github.com/maprisma/maprisma-kit.git
       path: packages/maprisma_ui
       tag_pattern: v{{version}}
-    version: ^0.5.0
+    version: ^0.5.1
   file_selector: ^1.1.0
   path: ^1.9.1
 

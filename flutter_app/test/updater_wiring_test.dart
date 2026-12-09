@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maprisma_core_kit/net.dart';
+import 'package:maprisma_core_kit/testing.dart';
 import 'package:maprisma_playground/app.dart';
 import 'package:maprisma_playground/backend.dart';
 import 'package:maprisma_playground/contestants.dart';
@@ -11,19 +12,6 @@ import 'package:maprisma_playground/pages/chess_page.dart';
 import 'package:maprisma_playground/theme.dart';
 import 'package:maprisma_playground_core/maprisma_playground_core.dart';
 import 'package:maprisma_ui/update.dart';
-
-final class _FakeFetcher implements Fetcher {
-  _FakeFetcher(this.replies);
-  final Map<String, Reply> replies;
-
-  @override
-  Future<Reply> get(
-    String url, {
-    Map<String, String> headers = const {},
-    int maxBytes = 8 << 20,
-    String? etag,
-  }) async => replies[url] ?? Reply(404, '');
-}
 
 void main() {
   testWidgets('UpdateHeaderButton opens Settings showing UpdateSettingsSection', (tester) async {
@@ -49,7 +37,7 @@ void main() {
         assetPrefix: 'Maprisma-Playground',
         version: '0.4.9',
       ),
-      fetcher: _FakeFetcher({
+      fetcher: FakeFetcher({
         defaultReleasesUrl: Reply(
           200,
           jsonEncode({
@@ -63,10 +51,10 @@ void main() {
           }),
         ),
         defaultCompatFeedUrl: Reply(200, jsonEncode({'schema': 1, 'advisories': []})),
-      }),
+      }, Reply(404, '')),
       paths: UpdatePaths(configFile: '${tmp.path}/updates.json', cacheDir: '${tmp.path}/updater-cache'),
       environment: const {'XDG_CURRENT_DESKTOP': 'COSMIC'},
-      runCommand: (_, {timeout = const Duration(seconds: 2), maxBytes = 256 * 1024, okCodes = const {0}}) async => null,
+      processRunner: FakeProcessRunner(), // every program is missing: no compat probe answers
     );
     addTearDown(updater.dispose);
 

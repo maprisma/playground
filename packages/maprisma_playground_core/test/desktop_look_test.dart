@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:maprisma_core_kit/process.dart';
+import 'package:maprisma_core_kit/testing.dart';
 import 'package:maprisma_playground_core/maprisma_playground_core.dart';
 import 'package:test/test.dart';
 
@@ -80,11 +82,14 @@ void main() {
 
     test('the look takes hyprctl\'s rounding on Hyprland only', () async {
       final asked = <List<String>>[];
-      final hypr = HyprRounding(run: (args, _) async {
-        asked.add(args);
-        return '{"option": "decoration:rounding", "int": 15, "set": true }';
-      });
-      final gtk = GtkFonts(run: (_, _) async => null);
+      final hypr = HyprRounding(
+        processRunner: FakeProcessRunner()
+          ..onProgram('hyprctl', (FakeProcessCall call) {
+            asked.add(call.argv.sublist(1));
+            return const RunOutput(exitCode: 0, stdout: '{"option": "decoration:rounding", "int": 15, "set": true }');
+          }),
+      );
+      final gtk = GtkFonts(processRunner: FakeProcessRunner());
       expect((await readDesktopLook(desktop: DesktopId.hyprland, paths: paths, hypr: hypr, gtk: gtk))['rounding'], 15);
       expect(asked, [['-j', 'getoption', 'decoration:rounding']]);
       expect((await readDesktopLook(desktop: DesktopId.kde, paths: paths, hypr: hypr, gtk: gtk))['rounding'], 8);
@@ -97,10 +102,14 @@ void main() {
       var now = DateTime(2026);
       var answer = '{"int": 10}';
       var calls = 0;
-      final hypr = HyprRounding(clock: () => now, run: (_, _) async {
-        calls++;
-        return answer;
-      });
+      final hypr = HyprRounding(
+        clock: () => now,
+        processRunner: FakeProcessRunner()
+          ..onProgram('hyprctl', (FakeProcessCall _) {
+            calls++;
+            return RunOutput(exitCode: 0, stdout: answer);
+          }),
+      );
       expect(await hypr.read(), 10);
       answer = '{"int": 20}';
       now = now.add(const Duration(seconds: 29));
@@ -179,7 +188,7 @@ void main() {
             'monospace-font-name) echo "\'Hack, 10.5\'";; esac\n');
       Process.runSync('/bin/chmod', ['755', fake.path]);
       final gtk = GtkFonts(environment: {'PATH': bin.path});
-      final hypr = HyprRounding(run: (_, _) async => null);
+      final hypr = HyprRounding(processRunner: FakeProcessRunner());
       expect((await readDesktopLook(desktop: DesktopId.hyprland, paths: paths, hypr: hypr, gtk: gtk))['fonts'], {'ui': 'Noto Sans', 'mono': 'Hack'});
       expect((await readDesktopLook(desktop: DesktopId.other, paths: paths, hypr: hypr, gtk: gtk))['fonts'], {'ui': 'Noto Sans', 'mono': 'Hack'});
       expect(File(log).readAsLinesSync(), hasLength(2));
