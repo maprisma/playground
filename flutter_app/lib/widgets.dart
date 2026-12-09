@@ -132,7 +132,7 @@ class _FoldCardState extends State<FoldCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final look = Look.of(context);
-    final skin = theme.extension<AppSkinTheme>()?.style;
+    final skin = theme.extension<AppSkin>()?.style;
     final radius = corners(context);
     return Container(
       decoration: BoxDecoration(

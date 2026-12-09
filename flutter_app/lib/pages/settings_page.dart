@@ -78,7 +78,7 @@ class _SettingsPageState extends State<SettingsPage> {
       tr("Square"),
     ];
     final theme = Theme.of(context);
-    final skin = theme.extension<AppSkinTheme>()?.style;
+    final skin = theme.extension<AppSkin>()?.style;
     final dividerColor = skin != null ? skin.borderTint.withValues(alpha: 0.24) : look.fg.withValues(alpha: .08);
     final group = Container(
       decoration: BoxDecoration(
