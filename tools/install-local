@@ -101,9 +101,11 @@ command -v update-desktop-database >/dev/null && update-desktop-database "$data/
 autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
 mkdir -p "$autostart"
 tray=$(exec_of "$bin/maprisma-playground-tray")
-{ grep -v '^Exec=' "$root/data/com.maprisma.Playground.Tray.desktop"; printf 'Exec=%s\n' "$tray"; } > "$autostart/com.maprisma.Playground.Tray.desktop"
+# A tray the user hid (Maprisma Settings › Bar adds Hidden=true) stays hidden (and is not started).
+hidden=0; grep -qsx Hidden=true "$autostart/com.maprisma.Playground.Tray.desktop" && hidden=1
+{ grep -v '^Exec=' "$root/data/com.maprisma.Playground.Tray.desktop"; printf 'Exec=%s\n' "$tray"; if (( hidden )); then echo Hidden=true; fi; } > "$autostart/com.maprisma.Playground.Tray.desktop"
 # The tray was stopped with the other running copies: start it again in a Plasma or Hyprland session.
-if [[ ":${XDG_CURRENT_DESKTOP:-}:" == *:KDE:* || ":${XDG_CURRENT_DESKTOP:-}:" == *:Hyprland:* ]]; then
+if (( ! hidden )) && [[ ":${XDG_CURRENT_DESKTOP:-}:" == *:KDE:* || ":${XDG_CURRENT_DESKTOP:-}:" == *:Hyprland:* ]]; then
   setsid -f "$bin/maprisma-playground-tray" >/dev/null 2>&1 < /dev/null || true
 fi
 echo "Installed Maprisma Playground into $lib"
