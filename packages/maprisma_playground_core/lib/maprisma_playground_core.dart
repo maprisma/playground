@@ -4,7 +4,7 @@ library;
 // The shared AI choice (readSharedHelper, resolveSharedHelper, …) is the kit's; Maprisma
 // Playground only reads it, never writes it.
 export 'package:maprisma_core_kit/ai.dart'
-    hide catalogAskArgv, miseShims, readSharedObject, sharedAiSettingsFile, writeSharedHelper;
+    hide catalogAskArgv, catalogEnv, currentUid, miseShims, readSharedObject, sharedAiSettingsFile, writeSharedHelper;
 export 'package:maprisma_core_kit/desktop.dart';
 export 'package:maprisma_core_kit/files.dart';
 export 'package:maprisma_core_kit/screenshot.dart';

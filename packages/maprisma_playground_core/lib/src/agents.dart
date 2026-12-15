@@ -94,8 +94,9 @@ bool readsUntrusted(String command) => const ['claude', 'hermes', 'pi'].contains
 bool plays(String command, [String game = 'chess']) => adapter(command)?.games.contains(game) ?? false;
 String? executableOnPath(String command, Map<String, String> environment) {
   final home = environment['HOME'] ?? '/';
+  final enriched = effectiveHelperEnvironment(environment, home: home);
   final folders = [
-    ...(environment['PATH'] ?? '').split(':'),
+    ...(enriched['PATH'] ?? '').split(':'),
     for (final folder in [
       '.local/bin',
       '.local/share/mise/shims',
