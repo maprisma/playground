@@ -146,6 +146,8 @@ class _PlaygroundAppState extends State<PlaygroundApp> with WidgetsBindingObserv
 
   /// Maprisma Settings › App windows: see-through windows for all Maprisma apps (window_style.dart).
   WindowStyleWatcher? _windowStyle;
+  /// Maprisma Settings › All Maprisma apps: global App Skin for apps set to Follow Maprisma.
+  GlobalSkinWatcher? _globalSkin;
   final _busy = BusyMarker(busyMarkerPath(Platform.environment));
   DateTime? _lookRead;
   bool _reading = false;
@@ -179,6 +181,7 @@ class _PlaygroundAppState extends State<PlaygroundApp> with WidgetsBindingObserv
     // and when the window gets the focus back (hyprctl's rounding at most every 30 s).
     _lookTimer = Timer.periodic(const Duration(seconds: 5), (_) => _readLook(force: true));
     _windowStyle = WindowStyleWatcher();
+    _globalSkin = GlobalSkinWatcher();
     _focus = AppWindow.instance.focus.stream.listen((on) {
       if (!on) return;
       _readLook();
@@ -226,6 +229,7 @@ class _PlaygroundAppState extends State<PlaygroundApp> with WidgetsBindingObserv
   void dispose() {
     _lookTimer?.cancel();
     _windowStyle?.dispose();
+    _globalSkin?.dispose();
     _busyTimer?.cancel();
     _busy.update(false);
     _focus?.cancel();
@@ -244,7 +248,18 @@ class _PlaygroundAppState extends State<PlaygroundApp> with WidgetsBindingObserv
     final colors = (_look['colors'] as Map?) ?? const {};
     final rounding = _look['rounding'] as int?;
     final radius = cornerRadius(widget.settings.text('corners'), rounding);
-    final skin = normalizeSkin(widget.settings.text(skinKey));
+    final listenables = <Listenable>[?_windowStyle, ?_globalSkin];
+    if (listenables.isEmpty) {
+      return _buildWithAlpha(context, colors, rounding, radius, 1);
+    }
+    return ListenableBuilder(
+      listenable: Listenable.merge(listenables),
+      builder: (context, _) => _buildWithAlpha(context, colors, rounding, radius, _windowStyle?.value ?? 1),
+    );
+  }
+
+  Widget _buildWithAlpha(BuildContext context, Map colors, int? rounding, double radius, double alpha) {
+    final skin = resolveAppSkin(widget.settings.text(skinKey), globalSkin: _globalSkin?.value);
     final theme = appTheme(
       MediaQuery.platformBrightnessOf(context),
       colors,
@@ -253,9 +268,7 @@ class _PlaygroundAppState extends State<PlaygroundApp> with WidgetsBindingObserv
       skin: skin,
     );
     AppWindow.instance.titlebar(theme.brightness == Brightness.dark);
-    final style = _windowStyle;
-    if (style == null) return _app(theme, rounding);
-    return ValueListenableBuilder<double>(valueListenable: style, builder: (context, alpha, _) => _app(withWindowAlpha(theme, alpha), rounding));
+    return _app(withWindowAlpha(theme, alpha), rounding);
   }
 
   Widget _app(ThemeData theme, int? rounding) {

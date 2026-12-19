@@ -164,8 +164,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('app-skin')));
     await tester.pumpAndSettle();
 
-    for (final label in ['Synthwave', 'Cozy', 'Terminal', 'Disco', 'Zen']) {
-      expect(find.text(label), findsOneWidget);
+    for (final label in ['Follow Maprisma', 'Native', 'Synthwave', 'Cozy', 'Terminal', 'Disco', 'Zen']) {
+      expect(find.text(label), findsWidgets);
     }
     // Each non-native skin has its accent as the swatch dot.
     for (final id in appSkins.skip(1)) {
@@ -176,7 +176,7 @@ void main() {
       );
     }
 
-    await tester.tap(find.text('Disco'));
+    await tester.tap(find.text('Disco').last);
     await tester.pumpAndSettle();
     expect(settings.text('skin'), 'disco');
     expect(settings.stored('skin'), isTrue);
@@ -184,9 +184,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('app-skin')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Native'));
+    await tester.tap(find.text('Follow Maprisma').last);
     await tester.pumpAndSettle();
-    expect(settings.text('skin'), 'native');
+    expect(settings.text('skin'), 'follow');
     expect(settings.stored('skin'), isFalse);
     expect(lookChanges, 2);
   });
