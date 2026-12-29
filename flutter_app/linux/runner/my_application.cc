@@ -124,6 +124,21 @@ static void begin_close(MyApplication* self);
 
 // --- the window channel ---------------------------------------------------------
 
+// Shows and presents an existing main window, re-mapping its FlView child when it was
+// hidden so Wayland re-attaches the Flutter surface and restores keyboard focus.
+static void show_main_window(GtkWindow* window) {
+  const gboolean was_visible = gtk_widget_get_visible(GTK_WIDGET(window));
+  gtk_widget_show(GTK_WIDGET(window));
+  gtk_window_present(window);
+  if (GtkWidget* child = gtk_bin_get_child(GTK_BIN(window))) {
+    if (!was_visible) {
+      gtk_widget_hide(child);
+      gtk_widget_show(child);
+    }
+    gtk_widget_grab_focus(child);
+  }
+}
+
 static void window_call_cb(FlMethodChannel* channel, FlMethodCall* call,
                            gpointer user_data) {
   MyApplication* self = MY_APPLICATION(user_data);
@@ -175,8 +190,7 @@ static void window_call_cb(FlMethodChannel* channel, FlMethodCall* call,
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (g_strcmp0(name, "present") == 0) {
     if (window != nullptr) {
-      gtk_widget_show(GTK_WIDGET(window));
-      gtk_window_present(window);
+      show_main_window(window);
     }
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else {
@@ -193,8 +207,7 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 
 static void show_window(MyApplication* self, GtkWindow* window) {
   self->hidden_start = FALSE;
-  gtk_widget_show(GTK_WIDGET(window));
-  gtk_window_present(window);
+  show_main_window(window);
   notify_shown(self);
 }
 
