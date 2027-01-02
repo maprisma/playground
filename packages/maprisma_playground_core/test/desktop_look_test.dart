@@ -18,7 +18,7 @@ void main() {
   test('Hyprland is its own desktop', () {
     expect(detectDesktop({'XDG_CURRENT_DESKTOP': 'Hyprland'}), DesktopId.hyprland);
     expect(detectDesktop({'XDG_CURRENT_DESKTOP': 'KDE'}), DesktopId.kde);
-    expect(detectDesktop({'XDG_CURRENT_DESKTOP': 'GNOME'}), DesktopId.other);
+    expect(detectDesktop({'XDG_CURRENT_DESKTOP': 'GNOME'}), DesktopId.gnome);
   });
 
   test('without XDG_CURRENT_DESKTOP: the session\'s other marks', () {
@@ -34,8 +34,8 @@ void main() {
     expect(detectDesktop({...live, 'XDG_CURRENT_DESKTOP': 'KDE'}), DesktopId.kde);
     expect(detectDesktop({...live, 'HYPRLAND_INSTANCE_SIGNATURE': '../abc'}), DesktopId.other);
     expect(detectDesktop({'KDE_FULL_SESSION': 'true'}), DesktopId.kde);
-    expect(detectDesktop({'XDG_SESSION_DESKTOP': 'gnome'}), DesktopId.other);
-    expect(detectDesktop({'XDG_CURRENT_DESKTOP': 'GNOME', 'HYPRLAND_INSTANCE_SIGNATURE': 'abc'}), DesktopId.other);
+    expect(detectDesktop({'XDG_SESSION_DESKTOP': 'gnome'}), DesktopId.gnome);
+    expect(detectDesktop({'XDG_CURRENT_DESKTOP': 'GNOME', 'HYPRLAND_INSTANCE_SIGNATURE': 'abc'}), DesktopId.gnome);
   });
 
   test('Hyprland: the colours come from Caelestia\'s scheme', () {
